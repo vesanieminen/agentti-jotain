@@ -6,6 +6,7 @@
   const levels = {music: .6, sound: .8};
   const cache = new Map(), recent = new Map();
   let ctx, bus, music, rain, effects, cutoff, duck, scene = 'menu', sleep;
+  let ordinary, race, hotTrack, climbing=false, heat=0;
 
   // [music, low-pass cutoff, rain]. Keep the same playhead through menus.
   const scenes = {
@@ -25,7 +26,7 @@
     const [score, hz, ambience] = scenes[scene];
     target(music.gain, levels.music * score, .045);
     target(cutoff.frequency, Math.min(hz, ctx.sampleRate * .47), .06);
-    target(rain.gain, levels.sound * ambience, .08);
+    target(rain.gain, levels.sound * ambience * (climbing?.22:1), .08);
     target(effects.gain, levels.sound, .012);
     target(bus.gain, scene === 'hidden' ? 0 : .82, .008);
   }
@@ -49,7 +50,7 @@
     } else wake();
   }
 
-  async function loop(file, duration, output) {
+  async function loop(file, duration, output, offset=0) {
     const path = 'assets/' + file + '.mp3';
     try {
       const response = await fetch(globalThis.assetURL ? globalThis.assetURL(path) : path);
@@ -67,14 +68,42 @@
       start.gain.value = 0;
       start.connect(output);
       source.connect(start);
-      source.start(0, source.loopStart);
+      source.start(0, source.loopStart + offset);
       target(start.gain, 1, .17);
+      return source;
     } catch (error) {
       // A missing file or offline server must leave the other channels usable.
       console.warn('Audio unavailable:', path, error.message);
     }
   }
 
+  // The climb cue is a 32-bar, 120 BPM loop. Fade the two soundtracks
+  // independently of the music slider and keep both playheads continuous.
+  const bpm = heat => 120 + 54*Math.sqrt(unit(heat));
+  function tempo(next) {
+    heat=unit(next);
+    if(hotTrack)target(hotTrack.playbackRate,bpm(heat)/120,.18);
+  }
+  function crossfade(){
+    const active=hotTrack&&climbing;
+    target(ordinary.gain,active?0:1,.085);
+    target(race.gain,active?1:0,.085);
+    balance();
+  }
+  let starting=false;
+  async function climb(active){
+    climbing=active;
+    heat=0;
+    if(!ctx)return;
+    if(active&&!hotTrack&&!starting){
+      starting=true;
+      // Enter at the first melodic phrase, even for very short rounds.
+      hotTrack=await loop('tulikoe',64,race,16);
+      starting=false;
+    }
+    tempo(heat);
+    crossfade();
+  }
   function unlock() {
     if (ctx) return wake();
     const Context = globalThis.AudioContext || globalThis.webkitAudioContext;
@@ -94,6 +123,11 @@
     effects = ctx.createGain();
     rain = ctx.createGain();
     music = ctx.createGain();
+    ordinary = ctx.createGain();
+    race = ctx.createGain();
+    race.gain.value=0;
+    ordinary.connect(music);
+    race.connect(music);
     duck = ctx.createGain();
     cutoff = ctx.createBiquadFilter();
     cutoff.type = 'lowpass';
@@ -110,8 +144,9 @@
     prime.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
     prime.connect(bus);
     prime.start();
-    loop('vaista', 80, music);
+    loop('vaista', 80, ordinary);
     loop('rain', 13, rain);
+    if(climbing)climb(true);
     const queue = [...names];
     const warm = () => {
       sound(queue.shift());
@@ -127,7 +162,7 @@
     reflect:'parry', recover:'boost', pickup:'ready'};
   const names = new Set(('move confirm back pause resume ready count go win ' +
     'jump double land dodge perfect slash spin slam hook boost smoke combo ' +
-    'shoot shot2 reload hit heavy launch parry sign ko respawn warning overtime burn').split(' '));
+    'shoot shot2 reload hit heavy launch parry sign ko respawn warning overtime burn spring melt climbMark').split(' '));
   const stable = new Set('move confirm back pause resume ready count go win respawn'.split(' '));
   const accents = {ko: .46, win: .62, launch: .18, go: .23, perfect: .17, parry: .095, overtime: .6};
 
@@ -340,6 +375,23 @@
         ring(1,186,.165,746);
         ring(47,275,.17,1120);
         break;
+      case 'spring':
+        thump(0,.37);
+        chip(0,163,.22,148,1060,2,2);
+        air(13,182,.24,380,2950,21);
+        ring(111,245,.14,1520);
+        break;
+      case 'climbMark':
+        chip(0,83,.145,822,886);
+        ring(58,220,.13,1318);
+        break;
+      case 'melt':
+        impact(.72);
+        air(13,665,.76,4100,204,21,4);
+        thump(30,.58,456);
+        chip(20,354,.23,628,70,7,2);
+        for(let i=0;i<8;i++)air(68+i*44,33,.26,782+i*196,369,2,2);
+        break;
       case 'warning':
         chip(0,106,.17,756,768,1,2);
         chip(118,102,.14,756,768,1,2);
@@ -413,5 +465,5 @@
     }
   }
 
-  globalThis.SFX = {unlock, set, play, mode};
+  globalThis.SFX = {unlock, set, play, mode, climb, tempo, bpm};
 })();

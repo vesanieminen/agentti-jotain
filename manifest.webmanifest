@@ -1,7 +1,7 @@
 {
   "name": "VÄISTÄ!",
   "short_name": "VÄISTÄ!",
-  "description": "A pixel-art platform fighter across four Helsinki arenas. Play solo or with up to four people on one device.",
+  "description": "Battle across Helsinki or race rising lava in an endless climb. Play solo or with up to four people on one device.",
   "lang": "en",
   "start_url": "./",
   "scope": "./",

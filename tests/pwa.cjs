@@ -72,6 +72,7 @@ test('offline install covers the whole game and isolates other Pages projects', 
   }
   assert.equal(await load(scope + '?from=home'), scope + 'index.html');
   assert.equal(await load(scope + 'assets/vaista.mp3', 'cors'), scope + 'assets/vaista.mp3');
+  assert.equal(await load(scope + 'assets/tulikoe.mp3', 'cors'), scope + 'assets/tulikoe.mp3');
   assert.equal(load('https://example.org/other/'), undefined);
   assert.equal(load(scope + 'unknown'), undefined);
 });

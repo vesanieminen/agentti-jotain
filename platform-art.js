@@ -23,8 +23,8 @@
   // Paint through a native-width pixel buffer. This avoids thousands of
   // canvas state changes on first entering an arena, especially on phones.
   const colors=new Map(), bytes=new Uint8ClampedArray(4), word=new Uint32Array(bytes.buffer);
-  function paint(stage,d,index) {
-    const main=index===0, w=d.r-d.l, top=106;
+  function paint(stage,d,index,race=false) {
+    const main=index===0, w=d.r-d.l, top=race&&!main?20:106;
     const c=surface(w+40,top+(main?198:76));
     const stride=w+40, bitmap=c.createImageData(stride,c.canvas.height);
     const pixels=new Uint32Array(bitmap.data.buffer);
@@ -435,7 +435,97 @@
       }
     }
 
-    if(stage.id==='linna')fortress();
+    // PASILA • loose construction gantries with wet steel, painted safety
+    // stripes and work lights. The race has no overhead suspension cables.
+    function gantry(){
+      const count=main?5:1, span=(w-20)/count;
+      const lights=Array.from({length:count},(_,i)=>10+(i+.5)*span);
+      const y=main?8:2, h=main?15:11, line=y+h+7;
+      for(let j=0;j<count;j++){
+        const a=10+span*j,b=a+span,m=(a+b)*.5;
+        const inset=main?0:17, low=main?94:27, n=main?9:5;
+        for(const x of [a,b]){
+          const u=main?m:x+Math.sign(m-x)*inset;
+          beam(x,line-4,u,low,n+5,ink);
+          beam(x,line-4,u,low,n,'#693038');
+          beam(x,line-6,u,low-2,2,'#ac593a');
+          if(!main)continue;
+          box(x-8,line,16,low-line+7,ink);
+          box(x-5,line,10,low-line+4,'#432339');
+          box(x-4,line,2,low-line+4,'#8f4a44');
+          stud(x,low-2,'#ba6850');
+        }
+        if(main){
+          box(m-9,line,18,low-line+12,ink);
+          box(m-6,line,12,low-line+8,'#74333b');
+          box(m-6,line,2,low-line+8,'#e38941');
+          stud(m,low,'#c6794f');
+        }
+        bar(a+inset,low-3,b-a-2*inset,7,'#3f243a','#955149',ink);
+      }
+      floorTiles(['#221936','#1e213d','#292649','#37324f'],['#ebb885','#836894','#ff9054'],lights);
+      box(-2,y-1,w+4,h+12,ink);
+      bar(0,y,w,h,'#e6cad5','#fffce8','#8e5c70');
+      for(let j=0;j<h-1;j++){
+        for(let x=0;x<w;x+=32){
+          const l=max(x,x+h-2-j);
+          if(l<w)box(l,y+j,min(16,w-l),1,j<2?'#ff8b29':j<h-4?'#d6490e':'#983013');
+        }
+      }
+      bar(1,y+h,w-2,9,'#292037','#493247','#190f24');
+      for(let x=0;x<w-3;x+=2)if(!rnd(4))box(x,y+1+rnd(h-3),3,1,pick(['#97606a','#fc8852','#ede1df']));
+      for(let x=24;x<w-10;x+=69)stud(x,y+h+4,'#6e5368');
+      for(const x of lights){
+        box(x-16,line-7,32,14,ink);
+        bar(x-13,line-5,26,10,'#ffb024','#ffc349','#c45316');
+        box(x-10,line-3,20,6,'#fff4b1');
+        for(const k of [-8,6])box(x+k,line-5,2,10,'#a33919');
+        lamp(x,line,main?42:31,'#ff750e');
+      }
+      for(const x of [3,w-3]){
+        box(x-6,y-6,12,h+19,ink);
+        bar(x-4,y-4,8,h+14,'#bb5d13','#ffce46','#794120');
+        stud(x,y,'#b67c5c');stud(x,y+h+5,'#c48333');
+      }
+    }
+
+    // The full mint strip launches a fighter. Put machinery underneath
+    // the collision plane so the glowing surface matches the actual landing.
+    function spring(){
+      const blue='#12defb',steel='#425184';
+      const n=max(2,round(w/58));
+      for(let i=0;i<n;i++){
+        const x=round((i+.5)*w/n);
+        box(x-10,11,20,22,ink);box(x-5,12,10,19,steel);
+        box(x-3,12,2,19,'#95c4ef');
+        for(let j=0;j<3;j++){
+          const y=14+j*6;
+          beam(x-10,y+3,x+10,y,6,ink);
+          beam(x-10,y+3,x+10,y,3,'#1278ae');
+          beam(x-10,y+2,x+10,y-1,2,blue);
+        }
+      }
+      box(9,31,w-18,9,ink);bar(12,31,w-24,7,steel,'#8997ed','#203164');
+      box(17,34,w-34,2,'#18254e');box(w/2-13,34,26,2,blue);
+      box(-3,-8,w+6,21,ink);
+      bar(0,-6,w,12,'#08619d','#45ffed','#084b94');
+      for(let x=4;x<w-11;x+=10){
+        for(let j=0;j<4;j++)box(x+j*2,-4+j,5,1,'#23b7d5');
+      }
+      bar(1,0,w-2,6,'#19f9f2','#f4ffff','#14aad7');
+      bar(1,6,w-2,5,'#252e67','#7376ba','#0b1c48');
+      for(const x of [8,w-8]){
+        box(x-10,-9,20,25,ink);
+        bar(x-7,-7,14,20,'#34528a','#8db1ed','#20295b');
+        bar(x-7,-5,14,8,blue,snow,'#1569a7');
+        stud(x,8,'#86cce7');
+        lamp(x,1,25,'#24e0ff');
+      }
+    }
+
+    if(d.spring)spring();
+    else if(stage.id==='pasila')gantry();
+    else if(stage.id==='linna')fortress();
     else if(stage.id==='maki')fairground();
     else port();
     c.putImageData(bitmap,0,0);
@@ -492,36 +582,118 @@
     c.restore();
   }
 
-  function draw(c,game,t,topY){
+  // Both layers of the up marker are stamped once. Keeping the dark rim
+  // opaque makes the arrows readable against the water, skies, and lava.
+  let chevron;
+  function booster(c,w,t,age){
+    if(!chevron){
+      const ctx=surface(42,26);
+      for(const [color,pad] of [[ink,3],['#02c5fa',1],['#eefffc',0]]){
+        ctx.fillStyle=color;
+        for(let i=-8;i<=8;i++){
+          ctx.fillRect(20+i*2-pad,4+abs(i)-pad,2+2*pad,7+2*pad);
+        }
+      }
+      chevron=ctx.canvas;
+    }
+    const mid=round(w/2),pulse=sin(.125*t);
+    const light=halo('#17edff');
+    const y=-52-round(2*pulse);
+    c.drawImage(chevron,mid-21,y);
+    c.drawImage(chevron,mid-21,y+13);
+    c.save();
+    c.globalCompositeOperation='lighter';
+    c.globalAlpha=.56+.2*pulse;
+    c.drawImage(light,mid-45,y-12,90,67);
+    c.drawImage(light,-10,-20,w+20,42);
+    if(age<16){
+      c.globalAlpha=1-age/16;
+      c.fillStyle='#92ffff';c.fillRect(0,-5,w,13);
+      c.drawImage(light,mid-w*.8,-36,w*1.6,80);
+    }
+    c.globalAlpha=.82;
+    for(let i=0;i<8;i++){
+      const q=(t+i*7)%46, x=(i%2?1:-1)*round((.19+.23*((i*5)%8)/7)*w);
+      const size=q>33?2:4;
+      c.fillStyle=i%3?'#00ffeb':'#cbffff';
+      c.fillRect(mid+x,-7-round(q*.8),size,size);
+      if(q<18)c.fillRect(mid+x+1,-5-round(q*.8),2,5);
+    }
+    c.restore();
+  }
+
+  function drawTile(c,d,t,topY,l,r){
+    for(const x of d.ropes){
+      if(topY>=d.y+89)continue;
+      c.fillStyle=ink;c.fillRect(x-2,topY,4,d.y+89-topY);
+      c.fillStyle='#618290';c.fillRect(x-1,topY,1,d.y+89-topY);
+    }
+    c.drawImage(d.image,d.x,d.y);
+    for(const p of d.flags)flag(c,p,t);
+    c.save();c.globalCompositeOperation='lighter';
+    for(const a of d.lamps){
+      if(a.x+a.r<l||a.x-a.r>r)continue;
+      const cycle=a.cycle;
+      const pulse=cycle?sin(t*.15-cycle*PI/2):0;
+      if(cycle>0&&cycle<5&&pulse<=.2)continue;
+      c.globalAlpha=cycle===5?(.5+.5*sin(t*.126)):
+        cycle ? .7*pulse : .8+.14*sin(t*.11+a.x);
+      c.drawImage(a.img,a.x-a.r,a.y-a.r,a.r*2,a.r*2);
+    }
+    c.restore();
+  }
+
+  // Cache a small set of widths for the endless course. Positions and
+  // altitude stay out of the key, so a long climb cannot grow the cache.
+  // Normalizing the height also keeps cable anchors out of the race.
+  const tiles=new Map();
+  let theme;
+  function climb(c,game,t,topY,bottom,l,r) {
     const stage=game.stage;
-    if(!stages.has(stage))stages.set(stage,stage.decks.map((d,i)=>paint(stage,d,i)));
-    const art=stages.get(stage);
-    const transform=c.getTransform();
+    if(theme!==stage.id){
+      tiles.clear();theme=stage.id;
+    }
+    for(const d of stage.decks){
+      const main=d.y===0;
+      if(d.y>bottom+(main?106:55)||d.y+(main?198:76)<topY||d.r+20<l||d.l-20>r)continue;
+      const width=d.r-d.l, w=8*round(width/8);
+      const key=d.spring?-w:w;
+      let tile=tiles.get(key);
+      if(!tile){
+        tile=paint(stage,{l:0,r:w,y:0,spring:d.spring},main?0:w,true);
+        tiles.set(key,tile);
+      }
+      c.save();c.translate(d.l,d.y);
+      // Fit the painted face to the exact world-space collision bounds.
+      c.scale(width/w,1);
+      // The spring is mounted 40px below the surface. Keep that foot fixed
+      // while the coil compresses and recoils after an actual launch.
+      const age=t&&d.springTick!=null?game.tick-d.springTick:Infinity;
+      if(age<18){
+        const recoil=round(8*cos(age*.67)*(1-age/18));
+        c.translate(0,recoil);c.scale(1,1-recoil/40);
+      }
+      drawTile(c,tile,t,topY-d.y,-Infinity,Infinity);
+      if(d.spring&&d.y<(game.lavaY??Infinity))booster(c,w,t,age);
+      c.restore();
+    }
+  }
+
+  function draw(c,game,t,topY){
+    const stage=game.stage, transform=c.getTransform();
     const l=-transform.e/transform.a,r=(c.canvas.width-transform.e)/transform.a;
     const bottom=(c.canvas.height-transform.f)/transform.d;
     c.save();c.imageSmoothingEnabled=false;
-    for(const d of art){
-      if(d.x>r||d.x+d.image.width<l||d.y>bottom||d.y+d.image.height<topY)continue;
-      for(const x of d.ropes){
-        if(topY>=d.y+89)continue;
-        c.fillStyle=ink;c.fillRect(x-2,topY,4,d.y+89-topY);
-        c.fillStyle='#618290';c.fillRect(x-1,topY,1,d.y+89-topY);
+    if(game.lavaMode){
+      climb(c,game,t,topY,bottom,l,r);
+    }else{
+      if(!stages.has(stage))stages.set(stage,stage.decks.map((d,i)=>paint(stage,d,i)));
+      for(const d of stages.get(stage)){
+        if(d.x>r||d.x+d.image.width<l||d.y>bottom||d.y+d.image.height<topY)continue;
+        drawTile(c,d,t,topY,l,r);
       }
-      c.drawImage(d.image,d.x,d.y);
-      for(const p of d.flags)flag(c,p,t);
-      c.save();c.globalCompositeOperation='lighter';
-      for(const a of d.lamps){
-        if(a.x+a.r<l||a.x-a.r>r)continue;
-        const cycle=a.cycle;
-        const pulse=cycle?sin(t*.15-cycle*PI/2):0;
-        if(cycle>0&&cycle<5&&pulse<=.2)continue;
-        c.globalAlpha=cycle===5?(.5+.5*sin(t*.126)):
-          cycle ? .7*pulse : .8+.14*sin(t*.11+a.x);
-        c.drawImage(a.img,a.x-a.r,a.y-a.r,a.r*2,a.r*2);
-      }
-      c.restore();
+      board(c,game,t);
     }
-    board(c,game,t);
     c.restore();
   }
   globalThis.PlatformArt={draw};

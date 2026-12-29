@@ -6,10 +6,17 @@
   let phase='loading',parent='title',game=null,config,intro=0,outro=0,active=false,t=0,last=0,lag=0,focused=null;
   let isTouch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;
   let prefs={music:.55,sound:.8,lang:'en',shake:true,mute:false,pad:0,touch:'auto',still:matchMedia('(prefers-reduced-motion: reduce)').matches};
-  const lobby={mode:0,stocks:3,seconds:180,difficulty:1,players:[{kind:'artio',cpu:false},{kind:'agent',cpu:false}]};
+  const defaultLobby=climbing=>({mode:climbing?3:0,stocks:3,seconds:180,difficulty:1,
+    players:[{kind:'artio',cpu:false},{kind:'agent',cpu:climbing}]});
+  const setups={local:defaultLobby(false),lava:defaultLobby(true)};
+  let lobby=setups.local;
   try{Object.assign(prefs,JSON.parse(localStorage.getItem('vaista.config.v1')||'{}'))}catch{}
   const say=(en,fi)=>prefs.lang==='fi'?fi:en;
   const arena=()=>Stages.find(s=>s.id===prefs.stage)||Stages[0];
+  const lavaName=()=>say('Lava','Laava');
+  const record=()=>prefs.records?.[arena().id]||0;
+  const lavaRules=()=>say('Double jump and bounce off blue springs. One touch of lava and you’re out. Last survivor wins!',
+    'Kaksoishyppy ja siniset jouset vievät ylös. Laava pudottaa pelistä. Viimeinen elossa voittaa!');
   const limit=()=>pick('time',lobby.seconds<60?lobby.seconds+' s':lobby.seconds/60+' min',say('Time','Aika'));
   const showTouch=()=>prefs.touch==='auto'?isTouch:prefs.touch==='on';
   const save=()=>{
@@ -71,6 +78,7 @@
       sq('install',say('Install game','Asenna peli')):'';
     return logo+'<div class="mainrow">'+
       major('quick',say('Quick fight','Pikapeli'),'quick')+
+      button('lava',lavaName(),'major hot','flame')+
       major('local',say('Local play','Lähipeli'),'friends',true)+arenaButton()+'</div>'+
       button('help',say('How to play','Peliohjeet'),'helpBtn smallBtn','help')+
       turn+'<div class="topbar">'+install+sq('mute',prefs.mute?say('Sound on','Äänet päälle'):say('Mute','Mykistä'),prefs.mute?'mute':'volume')+
@@ -82,26 +90,30 @@
       '<span><small>'+say('Arena','Kenttä')+'</small>'+arena().name+'</span>'+svg('next')+'</button>';
   }
   function arenas(){
+    const climbing=parent==='local'&&lobby.mode===3;
     const cards=Stages.map((s,i)=>{
       const {l,r}=s.decks[0];
       const map=s.decks.map(d=>'<rect x="'+(d.l-l)*180/(r-l)+'" y="'+(58+d.y*.106)+
         '" width="'+(d.r-d.l)*180/(r-l)+'" height="'+(d.y?4:6)+'"/>').join('');
       return '<button class="arenaCard" data-do="stage'+i+'" aria-pressed="'+(s===arena())+'">'+
         '<img alt="" data-scene="'+s.id+'"><span>'+s.name+'</span>'+
-        '<svg aria-hidden="true" viewBox="-4 0 188 68">'+map+'</svg></button>';
+        (climbing?'<b>'+svg('flame')+(prefs.records?.[s.id]||0)+' m</b>':
+          '<svg aria-hidden="true" viewBox="-4 0 188 68">'+map+'</svg>')+'</button>';
     }).join('');
     return layer(head(say('Choose arena','Valitse kenttä'))+
-      '<div class="arenaGrid">'+cards+'</div><div class="arenaRules">'+limit()+
-      '<span>'+svg('flame')+say('Lava rises when time runs out.','Laava nousee ajan päätyttyä.')+'</span></div>');
+      '<div class="arenaGrid">'+cards+'</div><div class="arenaRules">'+(climbing?'':limit())+
+      '<span>'+svg('flame')+(climbing?say('Endless climb · Best height per arena','Loputon nousu · Kenttäennätykset'):
+        say('Lava rises when time runs out.','Laava nousee ajan päätyttyä.'))+'</span></div>');
   }
-  const modeName=()=>[say('Free-for-all','Kaikki vastaan kaikki'),say('Teams','Joukkueet'),say('Co-op','Yhteispeli')][lobby.mode];
+  const modeName=()=>[say('Free-for-all','Kaikki vastaan kaikki'),say('Teams','Joukkueet'),say('Co-op','Yhteispeli'),lavaName()][lobby.mode];
   const cpuName=()=>[say('Easy','Helppo'),say('Normal','Normaali'),say('Hard','Vaikea')][lobby.difficulty];
   const humanCount=ps=>ps.filter(p=>!p.cpu).length;
   const pid=(p,ps)=>ps.slice(0,ps.indexOf(p)+1).filter(u=>!u.cpu).length;
   const padStart=n=>prefs.pad?Math.min(n,prefs.pad)-1:Controls.padCount()>=n||n===1?0:1;
   const variant=(p,ps)=>ps.slice(0,ps.indexOf(p)).filter(q=>q.kind===p.kind).length;
   function controlsFor(i,n){
-    const labels=['WASD · F G H','← ↑ ↓ → · J K L','1 2 3 4 · X C V','Num 4–8 · 1 2 3'];
+    const labels=lobby.mode===3?['A D · ↑ '+say('Space','Väli'),'← → · ↑ M','1 3 · ↑ Z','Num 4 6 · ↑ 0']:
+      ['WASD · F G H','← ↑ ↓ → · J K L','1 2 3 4 · X C V','Num 4–8 · 1 2 3'];
     const k=(i-padStart(n)+n)%n;
     let label=i===0&&showTouch()?say('Touch','Kosketus'):labels[i];
     if(k<Controls.padCount())label=say('Pad ','Ohjain ')+(k+1)+' / '+label;
@@ -109,10 +121,11 @@
   }
   function choose(){
     const {players,mode,stocks}=lobby;
-    let content=head(say('Local play','Lähipeli'),true)+'<div class="rulebar">'+
+    const climb=mode===3;
+    let content=head(climb?lavaName():say('Local play','Lähipeli'),true)+'<div class="rulebar">'+
       pick('mode',modeName(),say('Mode','Pelimuoto'))+
-      pick('stocks',stocks,say('Lives','Henget'))+
-      limit()+
+      (climb?'<div class="peak">'+svg('flame')+say('Best','Ennätys')+' '+record()+' m</div>':
+        pick('stocks',stocks,say('Lives','Henget'))+limit())+
       pick('difficulty',cpuName(),'CPU')+'</div><div class="roster">';
     for(let i=0;i<4;i++){
       const p=players[i];
@@ -135,20 +148,24 @@
     const desc=[
       say('Last fighter standing wins.','Viimeinen taistelija voittaa.'),
       say('Team A vs Team B. Friendly fire is off.','A vastaan B. Omiin ei voi osua.'),
-      say('Team up against two CPU fighters.','Taistelkaa yhdessä kahta tietokonevastustajaa vastaan.')
+      say('Team up against two CPU fighters.','Taistelkaa yhdessä kahta tietokonevastustajaa vastaan.'),
+      lavaRules()
     ][mode];
     const note=showTouch()&&humanCount(players)>1?say('P1 uses touch. Connect gamepads or a keyboard for other players.','P1 pelaa kosketuksella. Muut käyttävät ohjaimia tai näppäimistöä.'):'';
     content+='</div><div class="subline">'+desc+(note?'<br>'+note:'')+'</div><div class="bottomrow">'+
       (Controls.padCount()&&humanCount(players)>1?pick('pad','P'+(padStart(humanCount(players))+1),padText):
         button('defaults',say('Reset','Palauta'),'smallBtn'))+
-      arenaButton()+major('fight',say('Fight!','Aloita!'),'play')+'</div>';
+      arenaButton()+(climb?button('fight',say('Climb!','Kiipeä!'),'major hot','flame'):
+        major('fight',say('Fight!','Aloita!'),'play'))+'</div>';
     return layer(content);
   }
   function help(){
     const tag=say('How to play','Peliohjeet');
     return layer(head(tag)+'<div class="help"><div class="guide"><h3>'+svg('quick')+say('Knock them out','Pudota vastustajasi')+'</h3>'+
       '<p>'+say('Hits raise damage %. The higher it gets, the farther you fly. Knock rivals out of the arena to take a life. Last fighter or team standing wins.','Osumat kasvattavat vahinkoprosenttia. Mitä suurempi luku, sitä kauemmas lennät. Pudota vastustajat kentältä. Viimeinen jäljelle jäänyt taistelija tai joukkue voittaa.')+'</p>'+
-      '<p>'+say('<strong>Overtime.</strong> When time runs out, lava rises. Climb to safety! Each burn adds 18% damage and launches you higher.','<strong>Jatkoaika.</strong> Ajan päätyttyä laava nousee. Kiipeä turvaan! Jokainen osuma laavaan lisää vahinkoa 18 % ja lennättää sinut korkeammalle.')+'</p>'+
+      '<p>'+say('<strong>Lava mode.</strong> Hold jump to climb, then jump again in midair. Blue springs launch you higher. Knock rivals down as the lava accelerates. One touch eliminates you. Last survivor wins. Simultaneous falls are settled by peak height.',
+        '<strong>Laava.</strong> Pidä hyppyä pohjassa ja hyppää uudelleen ilmassa. Siniset jouset lennättävät korkealle. Pudota muut kiihtyvään laavaan. Yksi osuma pudottaa pelistä. Viimeinen elossa voittaa. Tasatilanteessa korkein hyppy ratkaisee.')+'</p>'+
+      '<p>'+say('<strong>Overtime in other modes.</strong> Lava rises when time runs out. Each burn adds 18% damage and launches you higher.','<strong>Muiden pelimuotojen jatkoaika.</strong> Ajan päätyttyä laava nousee. Jokainen osuma laavaan lisää vahinkoa 18 % ja lennättää sinut korkeammalle.')+'</p>'+
       '<p>'+say('<strong>Jump twice.</strong> Tap for a short hop. Down drops through a platform. Dodge just before a hit to slow time. Strike the arrow sign to reverse its direction.','<strong>Hyppää kahdesti.</strong> Napauta hypätäksesi matalalle. Alas pudottaa tason läpi. Viime hetken väistö hidastaa aikaa. Iske nuolikylttiä kääntääksesi sen.')+'</p>'+
       '<div class="bindings">'+['','P1','P2','P3','P4',
         say('Move','Liiku'),'W A S D','← ↑ ↓ →','1 2 3 4','Num 4 8 5 6',
@@ -206,15 +223,27 @@
       (winner[0].cpu?'CPU '+(winner[0].id+1):'P'+pid(winner[0],game.players))+say(' wins!',' voitti!');
     return layer('<div class="stack"><h1>'+heading+'</h1>'+
       (winner.length?'<div class="winners">'+winner.map((p,i)=>'<canvas data-kind="'+p.kind+'" data-variant="'+p.variant+'" data-dir="'+(i%2?-1:1)+'"></canvas>').join('')+'</div>':'')+
-      '<div class="stats">'+[...game.players].sort((a,b)=>Number(b.team===game.winner)-Number(a.team===game.winner)||b.kos-a.kos).map(p=>
-        '<div style="--color:'+View.colors[p.id]+'"><b>'+(p.cpu?'CPU '+(p.id+1):'P'+pid(p,game.players))+' · '+View.names[p.kind]+'</b><span>'+p.kos+' KO</span><span>'+p.dealt+'% '+say('dealt','tehty')+'</span><span>◆ '+p.stocks+'</span></div>').join('')+'</div>'+
+      (game.lavaMode?raceResults():'<div class="stats">'+[...game.players].sort((a,b)=>Number(b.team===game.winner)-Number(a.team===game.winner)||b.kos-a.kos).map(p=>
+        '<div style="--color:'+View.colors[p.id]+'"><b>'+(p.cpu?'CPU '+(p.id+1):'P'+pid(p,game.players))+' · '+View.names[p.kind]+'</b><span>'+p.kos+' KO</span><span>'+p.dealt+'% '+say('dealt','tehty')+'</span><span>◆ '+p.stocks+'</span></div>').join('')+'</div>')+
       '<div class="hbox">'+major('restart',say('Rematch','Uusinta'),'quick')+major('local',say('Local play','Lähipeli'),'friends',true)+'</div>'+
       button('title',say('Main menu','Päävalikko'),'smallBtn','back')+'</div>');
+  }
+  function raceResults(){
+    const time=p=>p.fellAt??game.tick;
+    const ranking=[...game.players].sort((a,b)=>Number(b.team===game.winner)-Number(a.team===game.winner)||
+      time(b)-time(a)||b.bestHeight-a.bestHeight);
+    const best=game.newRecord?say('New best!','Uusi ennätys!'):say('Best','Ennätys');
+    return '<div class="peak">'+svg('flame')+arena().name+' · '+best+' '+record()+' m</div>'+
+      '<div class="stats raceStats">'+ranking.map(p=>
+        '<div style="--color:'+View.colors[p.id]+'"><b>'+p.label+' · '+View.names[p.kind]+'</b>'+
+        '<span>'+say('Peak','Huippu')+' '+View.metres(p.bestHeight)+' m</span><span>'+
+        (time(p)/60).toFixed(1)+' s</span></div>').join('')+'</div>';
   }
   function renderUI(){
     const keep=ui.querySelector('.screen')?.scrollTop||0;
     const wasFocused=focused?.dataset.do;
     focused=null;
+    ui.classList.toggle('lavaSetup',phase==='local'&&lobby.mode===3);
     if(phase==='match'){
       ui.innerHTML=button('pause',say('Pause','Tauko'),'pauseBtn smallBtn square'+(showTouch()?' mobile'+(game.players.length>2?' multi':''):''),'pause',true);
       $('#buttons').innerHTML=['jump','attack','special','dodge'].map((name,i)=>
@@ -266,6 +295,7 @@
   }
   function setPhase(name,newMatch=false){
     if(name==='title'||name==='local'){
+      if(game?.lavaMode)SFX.climb(false);
       game=null;outro=intro=0;t=0;View.reset();
     }
     active=name==='match';phase=name;focused=null;
@@ -278,6 +308,7 @@
   function match(opts){
     config=opts;
     game=new Arena(opts);
+    if(game.lavaMode)SFX.climb(true);
     game.players.forEach(p=>{
       p.startStocks=p.stocks;
       p.label=p.cpu?'CPU '+(p.id+1):'P'+pid(p,game.players);
@@ -291,7 +322,7 @@
     const choices=quick?[{kind:'artio'},{kind:'agent',cpu:true}]:lobby.players;
     const mode=quick?0:lobby.mode;
     const players=choices.map((p,id)=>({...p,id,team:mode===2?0:mode===1?id%2:id}));
-    const stocks=quick?3:lobby.stocks;
+    const stocks=mode===3?1:quick?3:lobby.stocks;
     if(mode===2){
       const size=players.length;
       for(const kind of ['artio','agent']){
@@ -311,10 +342,16 @@
   function cycle(value,list){return list[(list.indexOf(value)+1)%list.length]}
   function action(cmd){
     if(cmd==='back'||cmd==='pause'||cmd==='resume')return back();
-    SFX.play(['quick','fight','restart','local'].includes(cmd)?'confirm':'move');
+    SFX.play(['quick','lava','fight','restart','local'].includes(cmd)?'confirm':'move');
     const ps=lobby.players,i=+cmd.slice(-1);
     const add=cpu=>{if(ps.length<4)ps.push({kind:ps.length%2?'agent':'artio',cpu})};
     if(cmd==='quick')return start(true);
+    if(cmd==='lava'||(cmd==='local'&&phase==='title')){
+      // Remember the two rosters separately between matches.
+      setups[lobby.mode===3?'lava':'local']=lobby;
+      lobby=setups[cmd];
+      return setPhase('local');
+    }
     if(cmd==='fight')return start(false);
     if(cmd==='restart')return match(config);
     if(cmd==='help'||cmd==='settings'||cmd==='arenas'){parent=phase;return setPhase(cmd)}
@@ -331,9 +368,13 @@
     if(cmd.startsWith('remove'))ps.splice(i,1);
     if(cmd.startsWith('source'))ps[i].cpu=!ps[i].cpu;
     switch(cmd){
-      case 'defaults':Object.assign(lobby,{mode:0,stocks:3,seconds:180,difficulty:1,players:[{kind:'artio',cpu:false},{kind:'agent',cpu:false}]});prefs.pad=0;prefs.stage=Stages[0].id;break;
+      case 'defaults':lobby=defaultLobby(lobby.mode===3);prefs.pad=0;prefs.stage=Stages[0].id;break;
       case 'mode':
-        lobby.mode=(lobby.mode+1)%3;
+        // Cycling modes keeps the current party, including any joined pads.
+        if(lobby.mode>=2){
+          setups[lobby.mode===3?'lava':'local']={...lobby,players:ps.map(p=>({...p}))};
+        }
+        lobby.mode=(lobby.mode+1)%4;
         if(lobby.mode===2){lobby.players=ps.filter(p=>!p.cpu)}
         else if(ps.length===1)add(true);
         if(lobby.mode===1&&ps.length===2){add(true);add(true)}
@@ -404,6 +445,17 @@
     }
     const previous=game.time;
     game.step(Controls.read(game.players));View.tick(game);
+    if(game.lavaMode){
+      if(game.tick%6===0)SFX.tempo(game.heat);
+      if(game.done){
+        const height=Math.max(0,...game.players.filter(p=>!p.cpu).map(p=>View.metres(p.bestHeight)));
+        game.newRecord=height>record();
+        if(game.newRecord){
+          prefs.records={...prefs.records,[arena().id]:height};
+          save();
+        }
+      }
+    }
     if(previous!==game.time&&game.time>0&&game.time<=180&&game.time%60===0)SFX.play('warning');
     if(game.done)outro=1;
   }
@@ -422,7 +474,8 @@
     lag+=delta;
     while(lag>=1000/60){lag-=1000/60;step()}
     if(active||phase==='title'||painted!==phase||!game&&t%3===0){
-      View.draw(game,{t,stage:arena(),touch:showTouch(),still:prefs.still,shakeOn:prefs.shake,teamMode:!!config?.mode,intro,outro,ended:active&&outro,lang:prefs.lang});
+      View.draw(game,{t,stage:arena(),previewLava:phase==='local'&&lobby.mode===3,touch:showTouch(),still:prefs.still,
+        shakeOn:prefs.shake,teamMode:config?.mode===1||config?.mode===2,intro,outro,ended:active&&outro,lang:prefs.lang});
       painted=phase;
     }
     if(phase==='local'||phase==='end'){

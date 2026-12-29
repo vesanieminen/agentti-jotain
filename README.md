@@ -7,10 +7,22 @@ A browser platform fighter set across Helsinki. Choose **Quick fight** for K. Ar
 - **Free-for-all** supports two to four fighters.
 - **Teams** pits A against B with friendly fire disabled. Odd-numbered slots form team A.
 - **Co-op** lets one to four people fight together against two CPUs. The game scales enemy lives with party size.
+- **Lava** turns every arena into an endless climb for two to four fighters. You can race CPUs, friends or both.
+
+### Lava
+
+Select **Lava** on the title screen or cycle **Mode** in Local play. The title shortcut starts with one human and a CPU. Select **CPU** on a fighter card to give a friend that slot. Pick an arena, then press **Climb!**
+
+The lava rises from the start and keeps accelerating. You get one life. Touch the surface and you're out, even during a dodge. The flying sparks are harmless. The last surviving climber wins. If the last players fall on the same frame, the highest peak among them breaks the tie. Equal peaks give a draw.
+
+- Tap jump to reach the next row. Hold for more height, then jump again near the top of your arc to skip a row. Steer toward the blue springs to vault several platforms at once.
+- Attack rivals to interrupt a landing. Save your up special for a missed jump.
+- Each race generates a fresh route. Look for staggered gantries in Pasila, twin towers in Suomenlinna, extra springs in Linnanmäki and alternating cargo platforms in Vuosaari.
+- The meter at the center shows the tempo of **Tulikoe**. It climbs from 120 to 174 BPM as the lava accelerates. The results show peak height and survival time. The game saves the best human height for each arena on this device.
 
 ### Arenas and overtime
 
-Select **Arena** from the title screen or the local lobby. Use **Time** to cycle between 30 seconds and 1, 2, 3 or 5 minutes. Choosing a map sets it for both modes. The camera pans with the fighters and zooms out when they spread apart.
+Select **Arena** from the title screen or the local lobby. Choosing a map sets it for all modes. In timed fights, use **Time** to cycle between 30 seconds and 1, 2, 3 or 5 minutes. The camera pans with the fighters and zooms out when they spread apart.
 
 | Arena | Terrain |
 | --- | --- |
@@ -19,7 +31,7 @@ Select **Arena** from the title screen or the local lobby. Use **Time** to cycle
 | Linnanmäki | Two climbing routes to a single high summit |
 | Vuosaari | Wide cargo docks and staggered stacks under the northern lights |
 
-When the timer reaches zero, **lava starts rising**. You keep your remaining lives and damage. You have five seconds to get off the main deck. Each burn adds 18% damage and throws you upward. Steer toward the nearest dry platform as you fall. The last fighter or team with lives remaining wins. Simultaneous final knockouts result in a draw.
+In Free-for-all, Teams and Co-op, **lava starts rising** when the timer reaches zero. You keep your remaining lives and damage. You have five seconds to get off the main deck. Each burn adds 18% damage and throws you upward. Steer toward the nearest dry platform as you fall. The last fighter or team with lives remaining wins. Simultaneous final knockouts result in a draw.
 
 ### Controls
 
@@ -67,8 +79,8 @@ The game uses Canvas 2D and Web Audio. There are no runtime dependencies or buil
 - `node --test tests/*.cjs` runs simulation, app manifest and offline cache tests.
 - `node tools/standalone.cjs ../vaista.html` builds an offline HTML edition with embedded art, fonts and sounds.
 
-The simulation runs at a fixed 60 Hz. `stages.js` defines arena layouts, `engine.js` owns combat, lava and CPU decisions, and `game.js` controls menus and the match loop. `render.js` handles the camera, HUD and effects. `fighters.js`, `platform-art.js` and `lava.js` draw the sprites, stage details and animated lava. `input.js` maps devices and `sound.js` handles audio.
+The simulation runs at a fixed 60 Hz. `stages.js` defines arena layouts, `engine.js` owns combat and overtime, and `game.js` controls menus and the match loop. `climb.js` generates Lava routes and controls the climbing CPUs, lava speed and eliminations. `render.js` handles the camera, HUD and effects. `fighters.js`, `platform-art.js` and `lava.js` draw the sprites, stage details and animated lava. `input.js` maps devices and `sound.js` handles audio.
 
 `platform.js` manages screen orientation, fullscreen and installation. Test service workers over HTTPS or localhost. Keep the offline asset list in `sw.js` up to date. GitHub Pages uses the commit SHA as the cache version. When testing local changes, bypass the service worker or unregister it in developer tools.
 
-The original soundtrack is **Yövuoro**. Barlow, Barlow Condensed and Tomorrow are distributed under their SIL Open Font Licenses in [licenses](licenses/).
+The original soundtrack features **Yövuoro** and **Tulikoe**. Barlow, Barlow Condensed and Tomorrow are distributed under their SIL Open Font Licenses in [licenses](licenses/).

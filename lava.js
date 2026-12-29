@@ -147,10 +147,127 @@
     }
   }
 
+  // Only the endless climb has fountains. Cache their animation in small
+  // pixel sprites and anchor each burst to a vent, independent of the camera.
+  const jets=[];
+  function fountain(frame){
+    if(jets[frame])return jets[frame];
+    const sprite=document.createElement('canvas');
+    sprite.width=96;sprite.height=64;
+    const c=sprite.getContext('2d');
+    c.translate(48,57);
+    const age=frame*2;
+    const colours=['#ff4516','#ffab09','#fff694','#fffef2'];
+    function streak(x,y,w,h,colour){
+      c.fillStyle=colour;c.fillRect(round(x-w/2),round(y-h/2),w,h);
+    }
+    function arc(start,origin,reach,rise,life,size){
+      const f=(age-start)/life;
+      if(f<0||f>1.15)return;
+      const x=origin+reach*f, y=4*rise*f*(f-1);
+      const radius=size*2.7;
+      if(f<=1)c.drawImage(spark,x-radius,y-radius,2*radius,2*radius);
+      // A continuous tongue stretches, then tears into individual drips.
+      const trail=.09+.24*max(0,1-f*2.7)+.035*f;
+      for(let layer=0;layer<3;layer++){
+        for(let i=0;i<32;i++){
+          const d=i/32, p=f-trail*d;
+          if(p<0||p>1)continue;
+          if(f>.32&&d>.48&&d<.67)continue;
+          const w=round(size*(1-d*.84)*(1-p*.43))-layer*2;
+          if(w<=0)continue;
+          const px=origin+reach*p+sin(p*20+origin)*d;
+          const py=4*rise*p*(p-1);
+          streak(px,py,w,w+1,colours[layer]);
+        }
+      }
+      if(f<.98&&size>=4)streak(x,y,1,2,colours[3]);
+    }
+    // A curling inner flame keeps the origin of each spray visible.
+    const plume=sin(PI*min(1,max(0,(age-5)/27)))**2;
+    const height=round(24*plume);
+    if(height){
+      c.drawImage(spark,-25,-33,50,48);
+      for(let k=0;k<height;k++){
+        const f=k/height;
+        const x=sin(k*.31-age*.31)*f*4-f*f*4;
+        const w=round(14*(1-f)**2*plume)+1;
+        streak(x,-k,w+2,1,colours[0]);
+        streak(x,-k,w,1,colours[1]);
+        if(w>2)streak(x,-k,w-2,1,colours[2]);
+        if(w>5)streak(x,-k,w-5,1,colours[3]);
+      }
+    }
+    // A burst throws a fan of droplets, then smaller splashes on their return.
+    arc(2, 1, 23,43,43,6);
+    arc(0,-1,-31,22,32,4);
+    arc(5,-2, -8,33,37,5);
+    arc(7, 2, 36,15,28,3);
+    arc(8, 0,  8,19,23,4);
+    for(let i=0;i<18;i++){
+      const drift=sin(i*16.1), life=20+i*1.52;
+      const f=(age-i%9)/life;
+      if(f<=0||f>=1)continue;
+      const x=(6+drift*36)*f,y=4*(8+i*2.7)*f*(f-1);
+      streak(x,y,1+i%2,1+round(abs(1-f*2)*2),colours[i%4]);
+    }
+    for(const [x,t] of [[-32,32],[24,45],[-10,42]]){
+      const p=(age-t)/14;
+      if(p<0||p>1)continue;
+      c.globalAlpha=1-p;
+      c.drawImage(spark,x-17,-14,34,25);
+      for(let i=-2;i<=2;i++){
+        const h=4*p*(1-p)*(8-abs(i)*2);
+        streak(x+i*p*6,-h,2,3,colours[1+abs(i)]);
+      }
+    }
+    return jets[frame]=sprite;
+  }
+
+  function climb(c,left,right,tick,heat){
+    const spacing=194;
+    for(let i=floor(left/spacing)-1;i<right/spacing+1;i++){
+      // Every vent has its own cadence. Hotter runs add a smaller second
+      // eruption between volleys, while the first is still raining down.
+      const period=103+round(14*sin(23*i)), start=tick+round(1900+559*cos(13*i));
+      for(let j=0;j<2;j++){
+        const t=start+floor(j*period/2), age=t%period;
+        if(age>=60||(j&&heat<.28))continue;
+        const phase=81*i+52*j+floor(t/period)*5;
+        const x=i*spacing+44+88*j+51*sin(phase);
+        const size=(j ? .72 : 1)*(1.65+heat*.95+.3*cos(phase));
+        c.save();c.translate(round(x),4);
+        c.scale(sin(phase*3)>0?-size:size,size);
+        c.globalAlpha=j?min(.9,(heat-.28)*1.5):1;
+        c.drawImage(fountain(floor(age/2)),-48,-57);
+        c.restore();
+      }
+      // Airborne flecks are much smaller than a hit spark. Their paths
+      // lengthen as the pool heats, carrying more embers above the platforms.
+      for(let j=0;j<9;j++){
+        const seed=i*163+j*19;
+        const p=(tick/(117+round(41*sin(seed)))+1+cos(seed*12))%1;
+        const dx=round((i+.5)*spacing+85*sin(seed*3)+23*sin(p*9+seed));
+        const dy=-round(p*(235+175*heat+84*cos(seed)));
+        const tall=j%3===0;
+        c.globalAlpha=min(1,(1-p)*3)*(.57+.36*heat);
+        c.drawImage(spark,dx-13,dy-13,29,29);
+        c.fillStyle=tall?'#ff7719':'#ffb217';
+        c.fillRect(dx,dy,3,tall?6:3);
+        if(tall){
+          c.fillStyle='#fffdbe';
+          c.fillRect(dx+1,dy,2,3);
+        }
+      }
+      c.globalAlpha=1;
+    }
+  }
+
   // Refresh only the small repeating texture at 20 Hz. The camera and the
   // rising surface move at full game speed without any per-frame simulation.
-  function draw(c,y,left,right,bottom,tick,still){
-    if(!Number.isFinite(y)||y>bottom+margin*pixel)return;
+  function draw(c,y,left,right,bottom,tick,still,heat){
+    const climbing=Number.isFinite(heat)&&!still;
+    if(!Number.isFinite(y)||y>bottom+(climbing?510:margin*pixel))return;
     paint(still?0:floor(tick/3),still);
     c.save();
     c.translate(0,y);
@@ -162,6 +279,7 @@
     }
     for(let x=floor(left/width)*width;x<right;x+=width)
       c.drawImage(pool,x,-margin*pixel,width,H*pixel);
+    if(climbing)climb(c,left,right,tick,heat);
     c.restore();
   }
 

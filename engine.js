@@ -53,8 +53,9 @@
   }
 
   class Arena {
-    constructor({players,stocks=3,seconds=180,difficulty=1,seed,stage='pasila'}={}) {
+    constructor({players,stocks=3,seconds=180,difficulty=1,seed,stage='pasila',mode=0}={}) {
       this.stage = Stages.find(s=>s.id===stage) || classic;
+      this.lavaMode = mode===3;
       this.seed = seed ?? Math.floor(Math.random() * 4294967296);
       this.rng = this.seed >>> 0;
       this.time = Math.max(0,Math.round(seconds * 60));
@@ -74,6 +75,10 @@
         id:cfg.id ?? index, kind:cfg.kind, team:cfg.team ?? index, cpu:!!cfg.cpu,
         stocks:cfg.stocks ?? stocks,kos:0, dealt:0
       }));
+      if (this.lavaMode) {
+        this.course=new LavaRun(this,body);
+        return;
+      }
       // Start allies together, with up to four humans on one team.
       const teams = new Set(this.players.map(p=>p.team));
       const groups = [[],[]];
@@ -155,8 +160,9 @@
       if (this.slow>0 && this.slow-- % 2) return;
       this.tick++;
       const bounds=this.stage.bounds;
-      if (this.time>0) this.time--;
-      if (!this.time) {
+      if (this.lavaMode) this.course.advance(this);
+      else if (this.time>0) this.time--;
+      if (!this.lavaMode && !this.time) {
         this.overtime++;
         // Five seconds to clear the main deck. Keep a last pocket of air
         // for respawns, shallow enough for even a fresh stock to get KO'd.
@@ -171,7 +177,7 @@
         else if (p.respawn) p.respawn--;
       }
       for (const p of this.players) {
-        if (p.cpu && alive(p)) this.sample(p,this.brain(p));
+        if (p.cpu && alive(p)) this.sample(p,this.lavaMode?this.course.brain(this,p):this.brain(p));
       }
       this.hits = new Map();
       for (const p of this.players) if (alive(p)) this.move(p);
@@ -180,6 +186,7 @@
       for (const p of this.players) if (alive(p)) this.melee(p);
       this.shots = this.shots.filter(b=>this.bullet(b));
       for (const [q,h] of this.hits) this.hurt(q,h);
+      if (this.lavaMode) return this.course.resolve(this);
       for (const p of this.players) {
         if (!alive(p)) continue;
         if (p.x<bounds.left || p.x>bounds.right || p.y<bounds.top || p.y>bounds.bottom)
@@ -214,7 +221,7 @@
         this.emit('dodge',p);
         return;
       }
-      if (q.jump && (p.ground || p.coyote || p.airJump)) {
+      if (q.jump && (p.ground || p.coyote || p.airJump) && (!this.lavaMode || p.vy>=-15.3)) {
         const first=p.ground || p.coyote;
         delete q.jump;
         if (!first) p.airJump=false;
@@ -318,10 +325,12 @@
         if (!p.ground) p.vy*=.974;
       } else {
         if (p.hook) p.hook=null;
-        if (p.rising && p.vy<-8 && !p.held.jump) p.vy=-8;
+        // Even a quick tap clears one row in the climbing course.
+        if (p.rising && p.vy<-8 && !p.held.jump) p.vy=this.lavaMode?Math.max(-14.9,p.vy):-8;
         if (p.vy>=-8) p.rising=false;
         const speed = (agent?8.2:7.55) * (free ? 1 : state==='spin' ? .72 : .48);
         let accel = p.ground ? (x?1.85:2.05) : (x ? .82 : .4);
+        if (this.lavaMode && !p.ground) accel=x?1.15:.72;
         if (!free) accel*=.58;
         p.vx=approach(p.vx,x*speed,accel);
         p.vy+=.76;
@@ -335,10 +344,22 @@
       p.vy=Math.min(p.vy,20);
       const oldY=p.y, was=p.ground;
       p.x+=p.vx; p.y+=p.vy; p.ground=false;
+      if (this.lavaMode) {
+        const {left,right}=this.stage.bounds;
+        if (p.x<left || p.x>right) { p.x=clamp(p.x,left,right); p.vx=0; }
+      }
       for (const floor of this.stage.decks) {
         if (p.x<floor.l-5 || p.x>floor.r+5 || oldY>floor.y || p.y<floor.y || p.vy<0) continue;
         p.y=floor.y; p.ground=true; p.coyote=6;
         p.airDodge=p.airJump=p.recovery=true;
+        if (floor.spring && this.lavaMode && floor.y<this.lavaY) {
+          floor.springTick=this.tick;
+          p.ground=p.rising=false; p.coyote=p.stun=p.boostCD=0;
+          p.vy=-26.4; delete p.queued.jump;
+          pose(p,'jump');
+          this.emit('spring',p,{vy:p.vy});
+          break;
+        }
         if (!was && p.vy>3) this.emit('land',p,{power:Math.min(1,p.vy/16)});
         if (!was && state==='slam' && t>7 && t<18) p.frame=10;
         p.vy=0;
@@ -349,7 +370,7 @@
         if (next!==p.action) pose(p,next);
       }
       const board=this.stage.sign;
-      if (p.stun && !p.signCD && board.y<this.lavaY && abs(p.x-board.x)<46 && abs(p.y-board.y-43)<40) {
+      if (board && p.stun && !p.signCD && board.y<this.lavaY && abs(p.x-board.x)<46 && abs(p.y-board.y-43)<40) {
         p.vx=this.signDir*clamp(Math.hypot(p.vx,p.vy)*1.12,12,26);
         p.vy=-8; p.signCD=32;
         this.emit('sign',p,{dir:this.signDir,x:board.x,y:board.y});
@@ -364,7 +385,7 @@
       let [,,left,right,top,bottom,damage,base,growth,angle] = ms[i];
       if (p.action==='slam' && p.ground) { left=-91; right=110; }
       const board=this.stage.sign;
-      if (!this.signTimer && board.y<this.lavaY && (board.x-p.x)*p.dir>=left-29 &&
+      if (board && !this.signTimer && board.y<this.lavaY && (board.x-p.x)*p.dir>=left-29 &&
           (board.x-p.x)*p.dir<=right+29 && p.y+top<=board.y+21 && p.y+bottom>=board.y-19) {
         this.signDir*=-1; this.signTimer=38;
         this.emit('sign',p,{dir:this.signDir,x:board.x,y:board.y,flip:true});
@@ -387,7 +408,7 @@
       const prev=b.x;
       b.x+=b.vx;
       const board=this.stage.sign;
-      if (!b.sign && abs(b.x-board.x)<38 && abs(b.y-board.y)<26) {
+      if (board && !b.sign && abs(b.x-board.x)<38 && abs(b.y-board.y)<26) {
         b.sign=true;
         b.returned=this.signDir!==b.dir;
         b.vx=this.signDir*18;
@@ -441,17 +462,18 @@
       // Shorter trajectories at low damage keep combos in reach, then
       // progressively open up to full knockback as the stock wears on.
       const scaling = growth>1 ? .82+.18*Math.min(1,q.damage/90) : 1;
-      const speed=(base+growth*q.damage*.01)*scaling*(q.kind==='artio' ? .975 : 1.01);
+      const launch=(base+growth*q.damage*.01)*scaling*(q.kind==='artio' ? .975 : 1.01);
+      const speed=this.lavaMode ? Math.min(11,launch*.72) : launch;
       const rad=angle*Math.PI/180;
       q.vx=dir*Math.cos(rad)*speed;
       q.vy=-Math.sin(rad)*speed;
       if (q.ground && q.vy>0) q.vy*=-1.05;
-      q.stun=Math.round(8+speed*.79);
+      q.stun=Math.round(this.lavaMode ? 4+speed*.66 : 8+speed*.79);
       if (p!==q) { q.lastHit=p.id; q.lastFrame=this.tick; }
       q.ground=false; q.coyote=0; q.rising=false;
       q.recovery=q.airDodge=true; q.boostCD=0;
       pose(q,'hurt');
-      this.freeze=Math.max(this.freeze, Math.min(9,Math.ceil(damage*.23 + speed*.13)));
+      this.freeze=Math.max(this.freeze, Math.min(this.lavaMode?3:9,Math.ceil(damage*.23 + speed*.13)));
       this.emit('hit',q,{x:q.x-dir*12,y:q.y-42,attacker:p.id,dir,vx:q.vx,vy:q.vy,
         power:Math.min(1,speed/26),damage,kind});
     }

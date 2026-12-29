@@ -2,22 +2,28 @@
 
 [Play on GitHub Pages](https://vesanieminen.github.io/agentti-jotain/)
 
-A browser platform fighter set across Helsinki. Choose **Quick fight** for K. Artio vs a CPU Agentti Jotain. **Local play** lets you change fighters by selecting their names, add people or CPUs, switch modes, and set CPU strength, lives and the time limit. Settings include English and Finnish.
+A browser platform fighter set across Helsinki. Choose **Quick fight** for K. Artio vs a CPU Agentti Jotain. In **Local play**, tap a fighter's portrait to see the full roster or use the arrows next to the name. Add people or CPUs, switch modes, and set CPU strength, lives and the time limit. Settings include English and Finnish.
 
 - **Free-for-all** supports two to four fighters.
 - **Teams** pits A against B with friendly fire disabled. Odd-numbered slots form team A.
 - **Co-op** lets one to four people fight together against two CPUs. The game scales enemy lives with party size.
-- **Lava** turns every arena into an endless climb for two to four fighters. You can race CPUs, friends or both.
+- **Lava** turns every arena into an endless climb. Chase a personal best alone or race up to three friends or CPUs.
 
 ### Lava
 
-Select **Lava** on the title screen or cycle **Mode** in Local play. The title shortcut starts with one human and a CPU. Select **CPU** on a fighter card to give a friend that slot. Pick an arena, then press **Climb!**
+Select **Lava** on the title screen or cycle **Mode** in Local play.
 
-The lava rises from the start and keeps accelerating. You get one life. Touch the surface and you're out, even during a dodge. The flying sparks are harmless. The last surviving climber wins. If the last players fall on the same frame, the highest peak among them breaks the tie. Equal peaks give a draw.
+**Solo** lets you climb alone with no CPUs. Choose a fighter and arena, then press **Climb!** The gold line marks your best height. Your record includes the route, fighter and inputs from your best completed solo climb in that arena. On your next attempt a translucent blue ghost races you on the same platforms. You can switch fighters. The ghost cannot hit you or change your lava speed.
+
+The gap under **Best** compares your peak with the ghost's peak at the same moment. Positive means you're ahead. Once you beat the gold line, the gold number shows how far you beat your previous record. **Ghost Off** hides the replay while new records still save. Solo records are separate from Versus and stay in this browser on this device. If storage is blocked, they last for the current page session.
+
+**Versus** starts with a CPU opponent. Select **CPU** on a fighter card to give a friend that slot. The last surviving climber wins. If the last players fall on the same frame, the highest peak among them breaks the tie. Equal peaks give a draw.
+
+In both modes the lava rises from the start and keeps accelerating. You get one life. Touch the surface and you're out, even during a dodge. The flying sparks are harmless.
 
 - Tap jump to reach the next row. Hold for more height, then jump again near the top of your arc to skip a row. Steer toward the blue springs to vault several platforms at once.
 - Attack rivals to interrupt a landing. Save your up special for a missed jump.
-- Each race generates a fresh route. Look for staggered gantries in Pasila, twin towers in Suomenlinna, extra springs in Linnanmäki and alternating cargo platforms in Vuosaari.
+- Each Versus race generates a fresh route. Look for staggered gantries in Pasila, twin towers in Suomenlinna, extra springs in Linnanmäki and alternating cargo platforms in Vuosaari.
 - The meter at the center shows the tempo of **Tulikoe**. It climbs from 120 to 174 BPM as the lava accelerates. The results show peak height and survival time. The game saves the best human height for each arena on this device.
 
 ### Arenas and overtime
@@ -62,24 +68,27 @@ The higher the damage percentage, the farther a hit sends you. Launch rivals out
 
 Double jump, shorten a jump by releasing early, press down through the side platforms, and dodge on the ground or in the air. Time a dodge just before contact to slow the action. Directional input influences your trajectory when launched. Strike the arrow board above the left platform to turn it. It redirects bullets and launched fighters.
 
-| Input | K. Artio | Agentti Jotain |
-| --- | --- | --- |
-| Attack | Scythe swing, reflects bullets | Two shots and a brief cooldown |
-| Up + attack | Rising slash | Uppercut |
-| Down + attack | Slam | Diving kick |
-| Special | Spinning slash | Punch and kick combo |
-| Up + special | Rising hook, catches the ledge from below | Downward gun boost |
-| Down + special | Slam | Smoke dash |
-| Dodge | Dash | Slide |
+| Input | K. Artio | Agentti Jotain | Kipinä | Karhu |
+| --- | --- | --- | --- | --- |
+| Attack | Scythe swing, reflects shots | Two shots and a brief cooldown | Quick skate kick | Heavy gauntlet punch |
+| Up + attack | Rising slash | Uppercut | Somersault kick | Upward swing |
+| Down + attack | Slam | Diving kick | Dive that bounces on a hit | Stomp that hits both sides on landing |
+| Special | Spinning slash | Punch and kick combo | Electric dash under bullets | Ice wave |
+| Up + special | Rising hook, catches ledges | Downward gun boost | Lightning zigzag | Rising frost punch |
+| Down + special | Slam | Smoke dash | Pulse clears projectiles | Counter a hit or reflect a shot |
+
+Kipinä has the highest top speed and takes more knockback. Her airborne dash uses her air dodge. Karhu is slower and harder to launch. Time his counter just before contact. All four fighters can double jump and use an upward special to recover.
 
 ### Development
 
 The game uses Canvas 2D and Web Audio. There are no runtime dependencies or build steps. Serve this directory with any static web server, e.g. `python3 -m http.server 3000`. Use a recent Node.js release for the following commands.
 
-- `node --test tests/*.cjs` runs simulation, app manifest and offline cache tests.
+- `node --test tests/*.cjs` runs combat, climbing, replay, app manifest and offline cache tests.
 - `node tools/standalone.cjs ../vaista.html` builds an offline HTML edition with embedded art, fonts and sounds.
 
 The simulation runs at a fixed 60 Hz. `stages.js` defines arena layouts, `engine.js` owns combat and overtime, and `game.js` controls menus and the match loop. `climb.js` generates Lava routes and controls the climbing CPUs, lava speed and eliminations. `render.js` handles the camera, HUD and effects. `fighters.js`, `platform-art.js` and `lava.js` draw the sprites, stage details and animated lava. `input.js` maps devices and `sound.js` handles audio.
+
+`solo.js` records one input sample per simulation step and replays the saved tape in an independent arena. Version or migrate the saved replay format when changing movement physics or course generation.
 
 `platform.js` manages screen orientation, fullscreen and installation. Test service workers over HTTPS or localhost. Keep the offline asset list in `sw.js` up to date. GitHub Pages uses the commit SHA as the cache version. When testing local changes, bypass the service worker or unregister it in developer tools.
 

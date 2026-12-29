@@ -162,9 +162,12 @@
     reflect:'parry', recover:'boost', pickup:'ready'};
   const names = new Set(('move confirm back pause resume ready count go win ' +
     'jump double land dodge perfect slash spin slam hook boost smoke combo ' +
-    'shoot shot2 reload hit heavy launch parry sign ko respawn warning overtime burn spring melt climbMark').split(' '));
-  const stable = new Set('move confirm back pause resume ready count go win respawn'.split(' '));
-  const accents = {ko: .46, win: .62, launch: .18, go: .23, perfect: .17, parry: .095, overtime: .6};
+    'shoot shot2 reload hit heavy launch parry sign ko respawn warning overtime burn spring melt climbMark record ' +
+    'kipinaSelect kipinaJump spark flip dive flash bolt pulse ' +
+    'karhuSelect karhuJump knuckle heave stomp clap bound guard counter').split(' '));
+  const stable = new Set('move confirm back pause resume ready count go win respawn record kipinaSelect karhuSelect'.split(' '));
+  const accents = {ko: .46, win: .62, launch: .18, go: .23, perfect: .17, parry: .095,
+    overtime: .6, counter: .19, record: .24};
 
   function sound(name) {
     if (cache.has(name)) return cache.get(name);
@@ -228,6 +231,37 @@
       thump(4,.98*v,173);
       air(16,87,.48*v,2800,640,2);
       chip(12,65,.28*v,410,82);
+    }
+    // Kipinä's skates leave a pitch bend and a sputtering electrical tail.
+    function arc(t,d,v,from,to) {
+      chip(t,d,.22*v,from,to,2,2.8);
+      layer(t+2,d,.12*v,from*2.08,to*1.94,1,4);
+      air(t,d,.31*v,3600,1350,1,3);
+      for (let i=0; i<6; i++) {
+        const at=t+d*(i*i+2*i)/34;
+        const level=v*(1-i*.11);
+        air(at,15,.6*level,4950,1860,.25);
+        chip(at,16,.21*level,2150-i*140,470,.4);
+      }
+    }
+    // Karhu's gauntlets have a hollow metallic clunk. Short, inharmonic
+    // shards carry the ice effects above even a deep bass impact.
+    function brass(t,v) {
+      thump(t,.54*v,179);
+      air(t,81,.57*v,1240,260);
+      layer(t,158,.19*v,373,340);
+      layer(t+2,130,.13*v,896,883);
+      layer(t,72,.084*v,1970,1910);
+    }
+    function shards(t,v) {
+      for (let i=0; i<6; i++) {
+        const at=t+i*(11+i*5), level=v*(1-i*.125);
+        const hz=1320+(i*920)%1670;
+        layer(at,162,.15*level,hz,hz*1.02);
+        layer(at,86,.079*level,hz*1.71);
+        air(at,43,.31*level,4900,1970,.5);
+        layer(at,26,.12*level,hz*1.52,hz*.57,.4);
+      }
     }
     switch (name) {
       case 'move':
@@ -329,6 +363,106 @@
         air(0,114,.47,1700,290,13);
         chip(1,92,.16,317,95,12);
         break;
+      case 'kipinaSelect':
+        arc(0,82,.69,257,1280);
+        ring(62,223,.15,1150);
+        arc(83,108,.4,1420,460);
+        break;
+      case 'kipinaJump':
+        air(0,94,.27,580,2560,5);
+        arc(2,106,.53,286,940);
+        break;
+      case 'spark':
+        air(0,122,.35,620,3400,37);
+        arc(39,112,.88,1310,151);
+        thump(45,.23,80);
+        break;
+      case 'flip':
+        air(0,149,.4,440,2650,40);
+        arc(43,117,.73,174,1280);
+        arc(139,79,.49,1210,372);
+        break;
+      case 'dive':
+        arc(0,55,.6,388,1470);
+        air(32,178,.48,2870,284,31);
+        chip(46,156,.25,828,83,12,2.3);
+        break;
+      case 'flash':
+        arc(0,53,.74,240,1360);
+        air(18,226,.54,4120,360,34);
+        chip(39,139,.24,515,74,7,2.5);
+        arc(149,88,.43,1220,256);
+        break;
+      case 'bolt':
+        thump(0,.35,130);
+        air(0,235,.35,460,3150,10);
+        arc(0,114,.79,178,933);
+        arc(82,96,.68,1280,325);
+        arc(165,113,.61,464,1870);
+        break;
+      case 'pulse':
+        chip(0,108,.16,193,991,60,2);
+        air(0,144,.29,320,3800,67);
+        arc(105,195,.9,1360,135);
+        thump(116,.49,256);
+        arc(171,203,.58,890,164);
+        break;
+      case 'karhuSelect':
+        brass(0,.39);
+        brass(108,.48);
+        shards(117,.53);
+        break;
+      case 'karhuJump':
+        thump(0,.21,116);
+        air(0,138,.21,375,1480,7);
+        chip(1,138,.125,144,412,3,3);
+        layer(15,107,.073,856,902);
+        break;
+      case 'knuckle':
+        brass(0,.43);
+        air(42,199,.58,940,207,66);
+        chip(69,151,.23,311,71,35);
+        air(96,103,.32,2140,650,13);
+        break;
+      case 'heave':
+        brass(0,.46);
+        air(33,195,.65,313,2270,52);
+        chip(52,137,.17,119,441,30,3);
+        shards(94,.45);
+        break;
+      case 'stomp':
+        air(0,167,.41,2240,183,26);
+        chip(17,148,.17,400,85,12,2.1);
+        brass(147,.91);
+        thump(163,.31,304);
+        shards(151,.94);
+        break;
+      case 'clap':
+        air(0,188,.42,280,2510,107);
+        crack(163,.67);
+        brass(167,.71);
+        shards(171,1);
+        air(172,318,.46,3250,512,32);
+        break;
+      case 'bound':
+        brass(0,.84);
+        air(4,233,.51,320,3180,36);
+        chip(22,196,.23,105,535,9,2.7);
+        shards(88,.53);
+        break;
+      case 'guard':
+        air(0,226,.34,2110,334,14);
+        layer(4,277,.13,314,381,9,1.8);
+        layer(7,270,.1,391,379,11,2);
+        shards(23,.69);
+        break;
+      case 'counter':
+        crack(0,.74);
+        brass(1,.83);
+        shards(4,1.08);
+        ring(14,330,.18,1110);
+        air(35,292,.45,4600,550,9);
+        break;
       case 'shoot':
       case 'shot2':
         crack(0,.85);
@@ -384,6 +518,14 @@
       case 'climbMark':
         chip(0,83,.145,822,886);
         ring(58,220,.13,1318);
+        break;
+      case 'record':
+        thump(0,.3,156);
+        chip(0,101,.15,310,1470,3,2);
+        air(0,255,.25,420,3750,48);
+        ring(79,448,.23,1174);
+        ring(91,389,.145,1762);
+        ring(149,290,.09,2350);
         break;
       case 'melt':
         impact(.72);

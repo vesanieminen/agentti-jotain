@@ -6,7 +6,7 @@
   const {min,max,abs,round,cos,sin,PI,random,hypot}=Math;
   const clamp=(n,a,b)=>min(b,max(a,n)), mix=(a,b,t)=>a+(b-a)*t;
   const colors=['#ff8214','#21c2ff','#54f6a4','#ff64b5','#ffe063','#b49aff'];
-  const names={artio:'K. ARTIO',agent:'AGENTTI JOTAIN'};
+  const names={artio:'K. ARTIO',agent:'AGENTTI JOTAIN',kipina:'KIPINÄ',karhu:'KARHU'};
   const white='#fff8e4',dark='#0a0a23';
   const metres=h=>Math.floor(h/40);
   const raceColours={pasila:'#ffae46',linna:'#ffd77b',maki:'#ff83bc',satama:'#78f7ff'};
@@ -273,6 +273,25 @@
     rect(-15,-1,16,2,blue?'#ecffff':'#ffffbf');
     c.restore();
   }
+  function iceShard(s,t){
+    c.save();c.translate(round(s.x),round(s.y));c.scale(s.dir,1);
+    const blue=s.reflected?'#ee72ff':'#41dfff';
+    for(let i=0;i<8;i++){
+      const d=(t*4+i*17)%64;
+      rect(-13-d,round(10*sin(i*31+d*.093)),max(2,12-d*.16),3,i%3?blue:'#efffff');
+    }
+    // Stepped edges and a bright ridge keep the crystal readable in flight.
+    for(let i=-5;i<=5;i++){
+      const w=24-abs(i)*4;
+      rect(-w-3,i*3-2,2*w+6,4,'#0c2147');
+      rect(-w,i*3-1,w*2,3,i<0?blue:'#426cf5');
+      if(i<0)rect(-w,i*3-1,5,3,'#edffff');
+    }
+    path([-19,0,-6,-10,23,0,-6,9],blue);
+    path([-19,0,-6,-10,23,0,-5,-3],white);
+    rect(-7,-3,19,4,'#eeffff');
+    c.restore();
+  }
   function star(x,y,r,color,rot=0){
     c.save();c.translate(round(x),round(y));c.rotate(rot);
     for(let j=0;j<2;j++){
@@ -296,8 +315,39 @@
     Fighters.draw(c,p,t);
     c.restore();
   }
-  // A short, silent demonstration of the two-shot parry, slowed on contact.
+  // Alternate the title bouts during idle play. Dissolve the fighters in
+  // small squares at the handoff so the stage never flashes or cuts away.
   function attract(t){
+    const phase=t%620,second=phase>=310;
+    const beat=phase%310;
+    const fade=t<15?1:min(1,beat/15,(310-beat)/15);
+    c.save();c.globalAlpha=fade;
+    if(second)iceDemo(beat);
+    else parryDemo(beat);
+    c.restore();
+    if(fade<1)for(let i=0;i<60;i++){
+      const x=(i%2?143:-131)+cos(i*33)*(20+45*fade);
+      rect(x,-i*7%102-24*fade,5,5,i%3?'#5cfcff':'#fff6b8');
+    }
+  }
+  function iceDemo(t){
+    // Kipinä's pulse shatters a brass-gauntlet ice projectile.
+    const clap=Math.floor((t-40)/5),pulse=Math.floor((t-123)/5);
+    const attacking=pulse>=0&&pulse<32,casting=clap>=0&&clap<36;
+    fighter({x:-130,y:0,dir:1,kind:'kipina',action:attacking?'pulse':'idle',ground:true,frame:attacking?pulse:0},t*.55);
+    fighter({x:132,y:0,dir:-1,kind:'karhu',action:casting?'clap':'idle',ground:true,frame:casting?clap:0},t*.6);
+    if(t>=90&&t<165)iceShard({x:78-(t-90)*1.32,y:-48,dir:-1},t);
+    if(t>=165&&t<214){
+      const progress=(t-165)/49;
+      if(progress<.52)star(-21,-48,32*(1-progress*1.9),'#5cecff',.4);
+      for(let i=0;i<33;i++){
+        const d=(4+i%8*2)*(1+progress*6);
+        const size=round((1-progress)*(3+i%4));
+        rect(-21+cos(i*8)*d,-48+sin(i*8)*d+32*progress*progress,size,size,frost[i%4]);
+      }
+    }
+  }
+  function parryDemo(t){
     const moment=t%310;
     const f=moment<82?7+Math.floor(moment/30):moment<119?10+Math.floor((moment-82)/2):moment<265?27:Math.floor((moment-265)/6);
     const slash=f<25;
@@ -333,6 +383,7 @@
     }
   }
   const embers=['#ffb119','#ff6b20','#ffed95','#fffce4'],water=['#acdcff','#6898ff','#fff'];
+  const voltage=['#6efffa','#04c1c6','#ffff75','#fff'],frost=['#79d7ff','#b4fcff','#789aff','#fff'];
   function event(e,game){
     const {x,y,type,id,power=0,dir}=e,p=game.players[id],color=colors[id];
     let sound=type;
@@ -345,6 +396,15 @@
         shake=14;flare=.25;zoom=.046;break;
       }
       case 'overtime':shake=5;break;
+      case 'bolt':case 'flash':case 'dive':case 'flip':
+        scatter(x,y-8,16,voltage,5,.12,-dir*2);break;
+      case 'guard':case 'heave':case 'bound':
+        scatter(x,y-10,13,frost,5,.14);break;
+      case 'counter':
+        shake=max(shake,7);
+        scatter(x,y-41,34,frost,10,.2);
+        bursts.push({x,y:y-42,radius:60,color:'#40ceff',angle:.4,left:12});
+        break;
       case 'spring':
         boost[id]=27;shake=max(shake,3.8);
         bursts.push({x,y,left:12,color:'#8dfcff',ring:true});
@@ -378,7 +438,8 @@
       case 'boost':scatter(x,y,22,embers,6);break;
       case 'jump':
         if(e.double){sound='double';bursts.push({x,y,left:12,color:'#92dfff',ring:true});}
-        scatter(x,y,10,water,e.double?3:4,.13,0,12);break;
+        else if(p.kind==='kipina'||p.kind==='karhu')sound=p.kind+'Jump';
+        scatter(x,y,10,p.kind==='kipina'?voltage:p.kind==='karhu'?frost:water,e.double?3:4,.13,0,12);break;
       case 'land':scatter(x,y,8+power*8,water,3+power*2,.24,0,11);break;
       case 'respawn':scatter(x,y-38,28,[color,white],5,.03,0,25);break;
       case 'dodge':case 'smoke':
@@ -407,7 +468,11 @@
     if(game.freeze)return;
     if(game.lavaMode){
       const mark=Math.floor(max(...game.players.filter(p=>!p.cpu).map(p=>p.bestHeight),0)/400);
-      if(mark>highMark){highMark=mark;SFX.play('climbMark',0,.76)}
+      if(game.run?.beatenAt===game.tick){
+        const p=game.players[0];
+        SFX.play('record');highMark=mark;
+        scatter(p.x,p.y,38,['#ffe34a','#ff9d24','#fff'],8,.13,0,32);
+      }else if(mark>highMark){highMark=mark;SFX.play('climbMark',0,.76)}
     }
     for(const p of game.players){
       if(p.respawn||!p.stocks)continue;
@@ -418,7 +483,18 @@
           scatter(p.x,p.y,3,['#3de5ff','#a1fff6','#fff'],3,.12,0,17);
         }
       }
-      if((p.action==='dodge'||p.action==='smoke'||p.action==='hook'||p.action==='boost')&&frame%2===0)
+      if(p.kind==='kipina'){
+        if((p.action==='flash'||p.action==='bolt')&&p.frame<15)
+          scatter(p.x,p.y-22,4,voltage,3,.04,0,15);
+        if(p.action==='run'&&p.ground&&!(frame%3))scatter(p.x,p.y-3,2,voltage,2,.06,-p.dir*2,10);
+        if(p.action==='pulse'&&p.frame===7)scatter(p.x,p.y-53,45,voltage,14,.08,0,23);
+      }
+      if(p.kind==='karhu'){
+        if(p.action==='clap'&&p.frame===10)scatter(p.x+p.dir*39,p.y-48,23,frost,6,.24,p.dir*4);
+        if(p.action==='stomp'&&p.ground&&p.frame===9)scatter(p.x,p.y-10,38,frost,10,.3);
+        if(p.action==='bound'&&p.frame<15)scatter(p.x,p.y-8,3,frost,4,.32);
+      }
+      if(['dodge','smoke','hook','boost','flash','bolt','bound'].includes(p.action)&&frame%2===0)
         ghosts.push({p:{...p},left:9,tick:game.tick});
       if(p.action==='hurt'&&hypot(p.vx,p.vy)>9){
         scatter(p.x,p.y-41,3,[colors[p.id],white,'#c8dcff'],3,.04,0,17);
@@ -459,7 +535,7 @@
     }
   }
   const tagScale=u=>clamp(.68*dpr/u,1,3.8);
-  const tagY=p=>round(p.y)-(p.kind==='artio'?109:98);
+  const tagY=p=>round(p.y)-(p.kind==='agent'?98:109);
   const tagWidth=p=>p.label.length>3?23:15;
   function nameTag(p,teamMode,u,center=p.x){
     const tag=p.label;
@@ -472,26 +548,82 @@
     if(p.gun>0)rect(-width,-4,(1-p.gun/36)*2*width,2,white);
     c.restore();
   }
-  function climbers(game,u){
-    // Several climbers can share a spring. Keep humans in front and spread
+  const phantom=document.createElement('canvas');
+  phantom.width=phantom.height=320;
+  const echo=phantom.getContext('2d');
+  function raceGhost(game,u,dy,layout,lang,still){
+    const run=game.run;
+    if(!run?.previous)return;
+    const {ghost,previous}=run, goal=-previous.peak;
+    const gold='#ffe379',ice='#80ffff',scale=tagScale(u);
+    if(goal<game.lavaY && goal*u+dy>-30){
+      for(let x=-416;x<410;x+=24)rect(x,goal-1,14,3,'#ffec8899');
+      c.save();c.translate(412,goal);c.scale(scale,scale);
+      path([0,-14,-65,-14,-74,0,-65,13,0,13],'#221330');
+      rect(-3,-14,5,27,gold);
+      text((previous.peak/40).toFixed(1)+' m',-35,0,16,gold,'Torque','center',55);
+      c.restore();
+    }
+    if(!ghost?.stocks||game.done)return;
+    const p=game.players[0],x=round(ghost.x),y=round(ghost.y);
+    const ceiling=((layout.top?layout.bottom+7*dpr:H*.1)-dy)/u;
+    const off=y-110<ceiling;
+    const together=abs(p.x-x)<56*scale&&abs(p.y-y)<65;
+    if(y>=game.lavaY+106)return;
+    if(y>ceiling){
+      echo.clearRect(0,0,320,320);
+      echo.save();echo.translate(160,205);
+      Fighters.draw(echo,ghost,run.replay.tick);
+      echo.restore();
+      echo.save();echo.globalCompositeOperation='source-atop';
+      echo.fillStyle='#41efff96';echo.fillRect(0,0,320,320);
+      echo.fillStyle='#d3ffff99';
+      for(let i=0;i<320;i+=6)echo.fillRect(0,i,320,2);
+      echo.restore();
+      c.save();
+      c.globalAlpha=together?.36:.74;
+      c.drawImage(phantom,x-160,y-205);
+      if(!still)for(let i=0;i<10;i++){
+        const age=(game.tick+i*7)%29;
+        const trail=sin(age*.1+i*3)*25;
+        c.globalAlpha=.76-age*.025;
+        rect(x+trail,y-26-age*2,3,5,ice);
+      }
+      c.restore();
+    }
+    // At the start, or when following an identical line, keep both labels
+    // readable even if the player is covering the whole ghost sprite.
+    const tx=together?p.x+(p.x>0?-61:61)*scale:x;
+    const ty=together?tagY(p)-12*scale:y-117;
+    c.save();c.translate(tx,max(ceiling+13*scale,ty));c.scale(scale,scale);
+    path([-35,-11,36,-11,31,9,-38,9],'#072442');
+    rect(-33,8,64,2,ice);
+    if(off)path([-6,-12,0,-18,6,-12],ice);
+    text(lang==='fi'?'HAAMU':'GHOST',-1,0,15,ice);
+    c.restore();
+  }
+  function drawFighters(game,u,teamMode,intro){
+    // Several fighters can share a landing. Keep humans in front and spread
     // just the overlapping labels without moving anyone's collision box.
-    const live=game.players.filter(p=>p.stocks);
+    const live=game.players.filter(p=>p.stocks&&!p.respawn);
     for(let i=live.length-1;i>=0;i--)if(live[i].cpu)fighter(live[i],game.tick);
     for(let i=live.length-1;i>=0;i--)if(!live[i].cpu)fighter(live[i],game.tick);
+    const all=game.lavaMode||game.players.length>2||intro>0||game.players[0].kind===game.players[1]?.kind;
     const scale=tagScale(u),limit=W/(2*u)-30*scale;
-    const tags=live.sort((a,b)=>a.x-b.x).map(p=>({p,x:p.x,y:tagY(p),w:(tagWidth(p)+3)*scale}));
+    const tags=live.filter(p=>all||p.shield).sort((a,b)=>a.x-b.x)
+      .map(p=>({p,x:p.x,y:tagY(p),w:(tagWidth(p)+3)*scale}));
     for(let pass=0;pass<6;pass++){
       let moved=false;
       for(let i=0;i<tags.length;i++)for(let j=i+1;j<tags.length;j++){
         const a=tags[i],b=tags[j],overlap=a.w+b.w+a.x-b.x;
         if(overlap<.5||abs(a.y-b.y)>21*scale)continue;
-        a.x=max(-limit,a.x-overlap/2);
-        b.x=min(limit,b.x+overlap/2);
+        a.x=max(cam.x-limit,a.x-overlap/2);
+        b.x=min(cam.x+limit,b.x+overlap/2);
         moved=true;
       }
       if(!moved)break;
     }
-    for(const {p,x} of tags)nameTag(p,false,u,x);
+    for(const {p,x} of tags)nameTag(p,teamMode,u,x);
   }
   function hudLayout(n,touch){
     const compact=n>2||portrait,top=touch||portrait;
@@ -507,10 +639,36 @@
     const bottom=safeTop+line+60*hu+(n>cols?68*hu:0);
     return {u,top,cols,margin,left,span,hudWidth,hu,safeTop,line,lowTimer,bottom};
   }
+  function soloScore(game,t,layout,lang){
+    const {top,margin,left,span,hudWidth,hu,safeTop,line}=layout;
+    const y=top?safeTop+line:H-safe.bottom-margin-60*hu;
+    const p=game.players[0],best=game.run?.previous,ghost=game.run?.ghost;
+    const ahead=game.run?.beatenAt,fi=lang==='fi';
+    const diff=ghost?(p.bestHeight-ghost.bestHeight)/40:0;
+    const pace=(diff>0?'+':'')+diff.toFixed(1)+' m';
+    for(let i=0;i<2;i++){
+      const color=i?(ahead?'#ffe16a':'#6ff6ff'):colors[0];
+      c.save();c.translate(round(left+i*(span-hudWidth)),round(y));c.scale(hu,hu);
+      path([0,24,16,0,48,0,56,8,232,8,240,16,240,26,220,60,8,60,0,52],color);
+      path([3,25,18,3,46,3,54,11,230,11,237,17,237,25,218,57,9,57,3,51],dark);
+      const label=i?(ahead?(fi?'ENNÄTYS!':'NEW BEST!'):(fi?'ENNÄTYS':'BEST')):(fi?'HUIPPU':'PEAK');
+      const detail=i?(ahead||!ghost?'':pace):(game.tick/60).toFixed(1)+' s';
+      if(!i){
+        c.save();c.translate(-4,-7);c.scale(2.15,2.15);Fighters.portrait(c,p.kind,1,t,p.variant);c.restore();
+      }
+      text(label,i?18:62,detail?25:34,21,color,'Torque','left',i?78:50);
+      if(detail)text(detail,i?18:62,45,17,i&&diff<0?'#ff8b74':white,'Torque','left',i?72:50);
+      const peak=i?best?.peak:p.bestHeight;
+      const height=i&&ahead?'+'+((p.bestHeight-peak)/40).toFixed(1):peak==null?null:(peak/40).toFixed(1);
+      text(height==null?'—':height+' m',i?160:166,34,30,white,'Road','center',i?118:107);
+      c.restore();
+    }
+  }
   function hud(game,t,layout,teamMode,lang){
     const roster=game.players,n=roster.length;
     const {u,top,cols,margin,left,span,hudWidth,hu,safeTop,line,lowTimer}=layout;
-    for(const p of roster){
+    if(game.solo)soloScore(game,t,layout,lang);
+    else for(const p of roster){
       const flip=p.id>=n/2 && n===2,accent=colors[p.id];
       const factor=pulses[p.id]/13||0;
       const x=left+(p.id%cols)*(span-hudWidth)/(cols-1);
@@ -573,7 +731,7 @@
   function draw(game,opts){
     const {touch=false,still=false,teamMode=false,shakeOn=true,intro=0,ended=0,lang='en',t}=opts;
     const title=!game;
-    const layout=game&&hudLayout(game.players.length,touch);
+    const layout=game&&hudLayout(game.solo?2:game.players.length,touch);
     const stage=game?.stage||opts.stage;
     const {x,y,scale,base}=follow(game,touch,layout,intro,still);
     const vibration=shakeOn&&!still?shake:0;
@@ -590,6 +748,7 @@
     if(game?.lavaMode){
       rails(game,-dy/u-4,(H-dy)/u+4,u);
       PlatformArt.draw(c,game,still?0:t,-dy/u-5);
+      if(game.solo)raceGhost(game,u,dy,layout,lang,still);
     }else if(stage.id==='pasila')drawStage(game,t,-dy/u-5);
     else PlatformArt.draw(c,game||demos[Stages.indexOf(stage)],still?0:t,-dy/u-5);
     if(game?.overtime||game?.lavaMode)Lava.draw(c,game.lavaY,-dx/u,(W-dx)/u,(H-dy)/u,game.tick,still,game.lavaMode?game.heat:undefined);
@@ -600,14 +759,8 @@
         c.globalAlpha=.28*a.left/9;fighter(a.p,a.tick,true);
       }
       c.globalAlpha=1;
-      if(game.lavaMode)climbers(game,u);
-      else for(const p of game.players){
-        if(p.respawn||!p.stocks)continue;
-        fighter(p,game.tick);
-        if(game.players.length>2||p.shield||intro>0||game.players[0].kind===game.players[1].kind)
-          nameTag(p,teamMode,u);
-      }
-      for(const s of game.shots)projectile(s.x,s.y,s.dir,s.reflected);
+      drawFighters(game,u,teamMode,intro);
+      for(const s of game.shots)if(s.ice)iceShard(s,still?0:t);else projectile(s.x,s.y,s.dir,s.reflected);
       effects();
     }
     c.restore();
@@ -617,7 +770,7 @@
       if(flare>.009&&!still&&shakeOn){c.globalAlpha=flare;rect(0,0,W,H,'white');c.globalAlpha=1}
       hud(game,t,layout,teamMode,lang);
       if(intro>0){
-        if(!touch&&game.players[1]?.cpu&&game.players.length===2&&!Controls.padCount()){
+        if(!touch&&(game.solo||game.players[1]?.cpu&&game.players.length===2)&&!Controls.padCount()){
           c.save();
           const scale=min(W/770,H/445);
           c.translate(W/2,H*.735);c.scale(scale,scale);
@@ -632,7 +785,7 @@
         const k=intro<=24?intro/24:((intro-24)%36)/36;
         const label=intro>24?Math.ceil((intro-24)/36):game.lavaMode?(lang==='fi'?'KIIPEÄ!':'CLIMB!'):(lang==='fi'?'TAISTELE!':'FIGHT!');
         shout(label,H*(portrait?.33:.38),min(W/850,H/530)*(1+.12*k),intro>24?white:'#ff991c');
-      }else if(ended)shout('KO!',H*.4,min(W/850,H/510),'#ffbc32');
+      }else if(ended)shout(game.solo?(game.players[0].bestHeight/40).toFixed(1)+' m':'KO!',H*.4,min(W/850,H/510),'#ffbc32');
       else if(game.overtime>0&&game.overtime<112){
         const bannerY=max(H*.215,layout.bottom+34*layout.u);
         c.save();c.globalAlpha=min(1,(112-game.overtime)/22);

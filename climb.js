@@ -17,6 +17,7 @@
       this.surge=0;
       this.lost=[];
       game.time=0;
+      game.solo=game.players.length===1;
       game.lavaY=140;
       game.lavaSpeed=game.naturalSpeed=.48;
       game.heat=0;
@@ -121,6 +122,10 @@
         p.bestHeight=max(p.bestHeight,round(-p.y));
         if (p.y>=game.lavaY) this.melt(game,p);
         else survivors.push(p);
+      }
+      if (game.solo) {
+        game.done=!survivors.length;
+        return;
       }
       if (survivors.length>1) return;
       game.done=true;

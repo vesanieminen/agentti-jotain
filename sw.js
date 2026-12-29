@@ -8,7 +8,7 @@ const files = [
   'index.html', 'manifest.webmanifest', 'style.css', 'platform.js',
   'stages.js', 'climb.js', 'platform-art.js', 'lava.js', 'assets/tulikoe.mp3',
   'assets/linna.webp', 'assets/maki.webp', 'assets/satama.webp',
-  'engine.js', 'fighters.js', 'sound.js', 'render.js', 'input.js', 'game.js',
+  'engine.js', 'solo.js', 'fighters.js', 'sound.js', 'render.js', 'input.js', 'game.js',
   'assets/cone.svg', 'assets/icon-192.png', 'assets/icon-512.png',
   'assets/icon-maskable.png', 'assets/apple-touch-icon.png',
   'assets/pasila.png', 'assets/bridge.png', 'assets/rain.mp3', 'assets/vaista.mp3',

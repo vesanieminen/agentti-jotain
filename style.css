@@ -376,3 +376,83 @@ h1{font-size:clamp(31px,6.6cqh,76px);letter-spacing:.01em;text-shadow:.05em .07e
   .mainrow .arenaBtn{font-size:min(2.85cqw,5.25cqh)}
   .lavaSetup .subline{font-size:clamp(11px,3.2cqh,15px)}
 }
+
+/* Solo and versus share the arena, but keep separate records and rosters. */
+.raceTabs{display:flex;padding:3px;background:#060822;border:1px solid #49527c;gap:3px;transform:skewX(-7deg)}
+.raceTab{height:2em;padding:0 1.08em;gap:.45em;font-size:clamp(16px,min(2.9cqh,2.4cqw),28px);color:#bfcbf5}
+.raceTab svg{width:1.04em;height:1.04em}
+.raceTab[aria-pressed=true]{color:#150e2a;background:linear-gradient(#ffce70 0 7%,#ff962c 7%,#ff6613);box-shadow:inset 0 -3px #be4018}
+.raceTab[data-do=solo][aria-pressed=true]{background:linear-gradient(#d5fffe 0 7%,#86fff3 7%,#37cad9);box-shadow:inset 0 -3px #1484ae}
+.raceTab[aria-pressed=false]:hover{background:#242d58;color:#fff}
+.ghostSwitch b{color:#74f6f7;font-weight:400}
+.ghostSwitch[aria-pressed=false] b{color:#a1accb}
+.lobbyBest{margin-top:1.5cqh}
+.slot .model{display:block;width:100%;position:relative}
+.model canvas{display:block}
+.model svg{position:absolute;bottom:.4em;right:.4em;color:#d4deff;opacity:.65;font-size:clamp(12px,2.4cqh,22px)}
+.model:hover svg{color:var(--color);opacity:1}
+.slot :is(.model,.step,.cycle):is(:focus-visible,.pad-focus){outline-offset:-3px}
+.slot .name{padding:0}
+.name button{font-size:inherit;height:100%;min-width:0}
+.name .cycle{flex:1}
+.name .step{width:1.68em}
+.name .step:hover,.name .cycle:hover{background:#ffffff19}
+.who{font:clamp(20px,4cqh,36px) Road;text-align:center}
+.cast{margin-top:clamp(12px,4.2cqh,50px)}
+.candidate{display:flex;justify-content:flex-end;gap:0;align-items:stretch;color:var(--color);border-top-width:4px;
+  background:linear-gradient(180deg,#121936 6%,#0b102b 100%)}
+.candidate canvas{height:min(33cqh,365px)}
+.candidate:before{content:'';position:absolute;inset:0;pointer-events:none;border:solid 2px var(--color);opacity:.28;z-index:1}
+.candidate[aria-pressed=true]:before,.candidate:is(:focus-visible,.pad-focus):before{opacity:1;border-width:3px}
+.candidate:is(:focus-visible,.pad-focus):before{border-color:white}
+.candidate[aria-pressed=true]{background:linear-gradient(#1b254b,#111833);transform:translateY(-.55cqh)}
+.candidate:hover{transform:translateY(-.65cqh);filter:brightness(1.16)}
+.candidate:active{transform:none}
+.castTag{display:flex;align-items:center;gap:.26em;position:absolute;top:0;left:0;padding:.24em 1.02em .36em .56em;
+  font-size:clamp(14px,min(2.1cqh,1.8cqw),20px);color:var(--color);clip-path:polygon(0 0,100% 0,87% 100%,0 100%)}
+.candidate[aria-pressed=true] .castTag,.candidate[aria-pressed=true] .name{background:var(--color);color:#0a1028}
+.candidate .name{justify-content:center}
+.candidate .slotControls{font-family:Body;text-transform:none;font-size:clamp(12px,min(2.3cqh,1.6cqw),21px);line-height:1.1}
+.soloStatus{flex-wrap:wrap}
+.soloStatus strong,.resultNote{display:flex;align-items:center;justify-content:center;gap:.41em;color:#7bf6ff;font:clamp(16px,2.9cqh,30px) Torque;text-transform:uppercase}
+.soloBottom>span{font-size:clamp(13px,2.1cqh,23px);color:#cedfff;text-shadow:0 2px #100c2b;background:#130b26ac;padding:.52em .7em;clip-path:var(--edge)}
+.soloResults h1{font-family:Road;color:#fff4d8;text-shadow:.05em .07em #dd3c15}
+.soloResults h3{font-size:clamp(21px,4.2cqh,38px);text-align:center;text-transform:uppercase;font-family:Torque;color:#ffb22e}
+.resultNote{background:#0b0c2b;padding:.48em .9em;clip-path:var(--edge);text-align:center}
+.resultNote span{color:white;white-space:nowrap;margin-left:.35em;padding-left:.72em;border-left:2px solid #4b5687}
+@container arena (max-aspect-ratio:1/1){
+  .lavaSetup .rulebar{gap:1.6cqw}
+  .lavaSetup .rulebar .pick,.lavaSetup .rulebar:lang(fi) .pick{font-size:min(3.75cqw,2.45cqh);gap:.32em;padding:0 .45em}
+  .lavaSetup .rulebar [data-do=mode] span,.lavaSetup .rulebar .pick svg{display:none}
+  .raceTab{font-size:min(4.3cqw,2.55cqh);padding:0 .52em;gap:.34em}
+  .raceTabs{padding:2px;gap:1px}
+  .cast{margin-top:2.5cqh}
+  .candidate canvas{height:min(19cqh,36cqw)}
+  .candidate .slotControls{font-size:clamp(11px,3.2cqw,18px)}
+  .castTag{font-size:clamp(12px,3.2cqw,18px)}
+  .soloStatus{gap:.15em;flex-direction:column;font-size:min(4cqw,2.3cqh)}
+  .soloStatus strong{font-size:min(4.8cqw,2.52cqh)}
+  .soloBottom>span{font-size:3.3cqw}
+  .soloResults h1{font-size:12cqw}
+  .resultNote{font-size:min(4.6cqw,2.9cqh)}
+  .lobbyBest{font-size:14px;margin-top:.4em}
+}
+@container arena (max-height:520px) and (orientation:landscape){
+  .raceTab{font-size:min(2.65cqw,4.2cqh);padding:0 .92em;height:1.8em}
+  .raceTabs{padding:2px}
+  .lavaSetup .roster{margin:1.3cqh 0}
+  .lobbyBest{margin-top:.2em;font-size:13px}
+  .castTag{font-size:clamp(11px,3.2cqh,15px)}
+  .cast .candidate canvas{height:clamp(56px,100cqh - 179px - var(--safe-b) - var(--safe-t),39cqh)}
+  .candidate .slotControls{font-size:clamp(10px,1.63cqw,14px);padding:.38em 0}
+  .soloStatus strong{font-size:clamp(13px,4cqh,18px)}
+  .soloResults{gap:1.9cqh}
+  .soloResults h3{font-size:6cqh}
+  .resultNote{font-size:clamp(13px,4.4cqh,18px)}
+}
+@container arena (max-height:335px) and (orientation:landscape){
+  .raceTab{font-size:12px}
+  .lobbyBest{display:none}
+  .soloResults .winners{display:none}
+  .soloStatus{gap:5px}
+}

@@ -11,6 +11,11 @@
   const setups={local:defaultLobby(false),lava:defaultLobby(true)};
   let lobby=setups.local;
   try{Object.assign(prefs,JSON.parse(localStorage.getItem('vaista.config.v1')||'{}'))}catch{}
+  const roster=Object.keys(View.names);
+  let slot=0;
+  if(prefs.lavaSolo)setups.lava.players=[{kind:roster.includes(prefs.soloKind)?prefs.soloKind:'artio',cpu:false}];
+  const solo=()=>lobby.mode===3&&lobby.players.length===1;
+  const heightText=peak=>Number((peak/40).toFixed(1))+' m';
   const say=(en,fi)=>prefs.lang==='fi'?fi:en;
   const arena=()=>Stages.find(s=>s.id===prefs.stage)||Stages[0];
   const lavaName=()=>say('Lava','Laava');
@@ -25,6 +30,9 @@
     document.documentElement.lang=prefs.lang;
   };
   const path={
+    ghost:'M2 23V7h2V4h3V2h10v2h3v3h2v16h-4v-3h-4v3h-4v-3H6v3zM6 9v5h4V9zm8 0v5h4V9z',
+    check:'M2 13l4-4 4 4L19 3l4 4-13 14z',
+    grid:'M2 2h9v9H2zm11 0h9v9h-9zM2 13h9v9H2zm11 0h9v9h-9z',
     flame:'M12 1C13 7 6 8 6 13L4 10Q-1 22 12 23C23 23 24 11 17 6L16 11Q16 5 12 1ZM12 13Q19 21 12 21Q6 21 12 13Z',
     volume:'M2 9h4l6-5v16l-6-5H2zm12-2a6 6 0 0 1 0 10v-3a3 3 0 0 0 0-4zm3-4a10 10 0 0 1 0 18v-3a7 7 0 0 0 0-12z',
     mute:'M2 9h4l6-5v16l-6-5H2zm12 0 2-2 2.5 3 2.5-3 2 2-3 3 3 3-2 2-2.5-3-2.5 3-2-2 3-3z',
@@ -97,12 +105,14 @@
         '" width="'+(d.r-d.l)*180/(r-l)+'" height="'+(d.y?4:6)+'"/>').join('');
       return '<button class="arenaCard" data-do="stage'+i+'" aria-pressed="'+(s===arena())+'">'+
         '<img alt="" data-scene="'+s.id+'"><span>'+s.name+'</span>'+
-        (climbing?'<b>'+svg('flame')+(prefs.records?.[s.id]||0)+' m</b>':
+        (climbing?'<b>'+(solo()?svg('ghost')+heightText(SoloRun.best(s.id)?.peak||0):
+          svg('flame')+(prefs.records?.[s.id]||0)+' m')+'</b>':
           '<svg aria-hidden="true" viewBox="-4 0 188 68">'+map+'</svg>')+'</button>';
     }).join('');
     return layer(head(say('Choose arena','Valitse kenttä'))+
       '<div class="arenaGrid">'+cards+'</div><div class="arenaRules">'+(climbing?'':limit())+
-      '<span>'+svg('flame')+(climbing?say('Endless climb · Best height per arena','Loputon nousu · Kenttäennätykset'):
+      '<span>'+svg('flame')+(climbing?solo()?say('Solo · Best height per arena','Yksinpeli · Kenttäennätykset'):
+        say('Endless climb · Best height per arena','Loputon nousu · Kenttäennätykset'):
         say('Lava rises when time runs out.','Laava nousee ajan päätyttyä.'))+'</span></div>');
   }
   const modeName=()=>[say('Free-for-all','Kaikki vastaan kaikki'),say('Teams','Joukkueet'),say('Co-op','Yhteispeli'),lavaName()][lobby.mode];
@@ -119,14 +129,51 @@
     if(k<Controls.padCount())label=say('Pad ','Ohjain ')+(k+1)+' / '+label;
     return label;
   }
+  function fighterCards(selected){
+    const traits=[say('Scythe · Reflect','Viikate · Heijastus'),say('Pistol · Jet boost','Pistooli · Suihkuhyppy'),
+      say('Skates · Lightning dash','Luistimet · Salamasyöksy'),say('Frost · Counter','Jää · Vastaisku')];
+    return '<div class="roster cast">'+roster.map((kind,i)=>{
+      const color=['#ff8b23','#56baff','#4afad7','#ff6570'][i];
+      const current=selected===kind;
+      return '<button class="slot candidate" data-do="choose'+i+'" aria-pressed="'+current+'" style="--color:'+color+';--glow:'+color+'46">'+
+        '<span class="castTag">'+(current?svg('check')+say('Selected','Valittu'):'0'+(i+1))+'</span>'+
+        '<canvas data-kind="'+kind+'" data-variant="0" data-dir="'+(i<2?1:-1)+'"></canvas>'+
+        '<span class="name">'+View.names[kind]+'</span><span class="slotControls">'+traits[i]+'</span></button>';
+    }).join('')+'</div>';
+  }
+  function picker(){
+    const p=lobby.players[slot];
+    const name=p.cpu?'CPU '+(slot+1):'P'+pid(p,lobby.players);
+    return layer(head(say('Choose fighter','Valitse hahmo'))+
+      '<h3 class="who" style="color:'+View.colors[slot]+'">'+name+'</h3>'+fighterCards(p.kind));
+  }
+  function lavaControls(){
+    const single=solo(),on=prefs.ghost!==false;
+    const tab=(cmd,text,active,icon)=>'<button class="raceTab" data-do="'+cmd+'" aria-pressed="'+active+'">'+svg(icon)+text+'</button>';
+    return '<div class="raceTabs">'+tab('solo',say('Solo','Yksin'),single,'ghost')+
+      tab('versus',say('Versus','Kisa'),!single,'friends')+'</div>'+
+      (single?'<button class="pick ghostSwitch" data-do="ghost" aria-pressed="'+on+'">'+say('Ghost','Haamu')+
+        '<b>'+(on?say('On','Päällä'):say('Off','Pois'))+'</b></button>':pick('difficulty',cpuName(),'CPU'));
+  }
+  function soloLobby(content){
+    const record=SoloRun.best(arena().id);
+    const status=record?
+      '<strong>'+svg('ghost')+say('Best','Ennätys')+' '+heightText(record.peak)+' · '+View.names[record.kind]+'</strong>'+
+      (prefs.ghost===false?say('Ghost hidden','Haamu piilotettu'):say('Race your best run','Kisaa ennätystäsi vastaan')):
+      say('Climb as high as you can. Your best run becomes your ghost.','Kiipeä niin korkealle kuin pystyt. Ennätyksesi tallentuu haamuksi.');
+    return layer(content+fighterCards(lobby.players[0].kind)+
+      '<div class="subline soloStatus">'+status+'</div>'+
+      '<div class="bottomrow soloBottom"><span>'+controlsFor(0,1)+'</span>'+arenaButton()+
+      button('fight',say('Climb!','Kiipeä!'),'major hot','flame')+'</div>');
+  }
   function choose(){
     const {players,mode,stocks}=lobby;
     const climb=mode===3;
     let content=head(climb?lavaName():say('Local play','Lähipeli'),true)+'<div class="rulebar">'+
       pick('mode',modeName(),say('Mode','Pelimuoto'))+
-      (climb?'<div class="peak">'+svg('flame')+say('Best','Ennätys')+' '+record()+' m</div>':
-        pick('stocks',stocks,say('Lives','Henget'))+limit())+
-      pick('difficulty',cpuName(),'CPU')+'</div><div class="roster">';
+      (climb?lavaControls():pick('stocks',stocks,say('Lives','Henget'))+limit()+pick('difficulty',cpuName(),'CPU'))+'</div>';
+    if(solo())return soloLobby(content);
+    content+='<div class="roster">';
     for(let i=0;i<4;i++){
       const p=players[i];
       if(!p){
@@ -138,10 +185,12 @@
       const label=mode===1?' · '+(i%2?'B':'A'):'';
       const source=p.cpu?'CPU':say('Player','Pelaaja');
       const badge='<div class="slotActions">'+(i>0&&mode!==2?pick('source'+i,source):'')+
-        (i>0&&(mode===2||players.length>2)?button('remove'+i,say('Remove','Poista'),'remove','plus',true):'')+'</div>';
+        (i>0&&(climb||mode===2||players.length>2)?button('remove'+i,say('Remove','Poista'),'remove','plus',true):'')+'</div>';
       content+='<div class="slot" style="--color:'+col+';--glow:'+col+'46"><div class="hbox"><div class="id">'+id+label+'</div>'+badge+'</div>'+
-        '<canvas data-kind="'+p.kind+'" data-variant="'+variant(p,players)+'" data-dir="'+(i%2?-1:1)+'"></canvas>'+
-        '<button class="name" data-do="kind'+i+'" aria-label="'+say('Change fighter','Vaihda hahmo')+' '+id+'">'+svg('prev')+View.names[p.kind]+svg('next')+'</button>'+
+        '<button class="model" data-do="cast'+i+'" aria-label="'+say('Choose fighter','Valitse hahmo')+' '+id+'">'+
+        '<canvas data-kind="'+p.kind+'" data-variant="'+variant(p,players)+'" data-dir="'+(i%2?-1:1)+'"></canvas>'+svg('grid')+'</button>'+
+        '<div class="name">'+button('prev'+i,say('Previous fighter','Edellinen hahmo')+' '+id,'step','prev',true)+
+        button('kind'+i,View.names[p.kind],'cycle')+button('next'+i,say('Next fighter','Seuraava hahmo')+' '+id,'step','next',true)+'</div>'+
         '<div class="slotControls">'+(p.cpu?cpuName():controlsFor(pid(p,players)-1,humanCount(players)))+'</div></div>';
     }
     const padText=say('First pad','Ohjain 1');
@@ -152,7 +201,8 @@
       lavaRules()
     ][mode];
     const note=showTouch()&&humanCount(players)>1?say('P1 uses touch. Connect gamepads or a keyboard for other players.','P1 pelaa kosketuksella. Muut käyttävät ohjaimia tai näppäimistöä.'):'';
-    content+='</div><div class="subline">'+desc+(note?'<br>'+note:'')+'</div><div class="bottomrow">'+
+    content+='</div><div class="subline">'+desc+(note?'<br>'+note:'')+'</div>'+
+      (climb&&record()?'<div class="peak lobbyBest">'+svg('flame')+say('Best','Ennätys')+' '+record()+' m</div>':'')+'<div class="bottomrow">'+
       (Controls.padCount()&&humanCount(players)>1?pick('pad','P'+(padStart(humanCount(players))+1),padText):
         button('defaults',say('Reset','Palauta'),'smallBtn'))+
       arenaButton()+(climb?button('fight',say('Climb!','Kiipeä!'),'major hot','flame'):
@@ -162,9 +212,12 @@
   function help(){
     const tag=say('How to play','Peliohjeet');
     return layer(head(tag)+'<div class="help"><div class="guide"><h3>'+svg('quick')+say('Knock them out','Pudota vastustajasi')+'</h3>'+
+      '<p>'+say('<strong>Choose a fighter.</strong> Tap a portrait in Local play or Lava to see the roster. Use the arrows to switch fighters.', '<strong>Valitse hahmo.</strong> Avaa hahmovalikko napauttamalla kuvaa lähipelissä tai Laavassa. Voit vaihtaa hahmoa myös nuolilla.')+'</p>'+
       '<p>'+say('Hits raise damage %. The higher it gets, the farther you fly. Knock rivals out of the arena to take a life. Last fighter or team standing wins.','Osumat kasvattavat vahinkoprosenttia. Mitä suurempi luku, sitä kauemmas lennät. Pudota vastustajat kentältä. Viimeinen jäljelle jäänyt taistelija tai joukkue voittaa.')+'</p>'+
       '<p>'+say('<strong>Lava mode.</strong> Hold jump to climb, then jump again in midair. Blue springs launch you higher. Knock rivals down as the lava accelerates. One touch eliminates you. Last survivor wins. Simultaneous falls are settled by peak height.',
         '<strong>Laava.</strong> Pidä hyppyä pohjassa ja hyppää uudelleen ilmassa. Siniset jouset lennättävät korkealle. Pudota muut kiihtyvään laavaan. Yksi osuma pudottaa pelistä. Viimeinen elossa voittaa. Tasatilanteessa korkein hyppy ratkaisee.')+'</p>'+
+      '<p>'+say('<strong>Lava · Solo.</strong> Pick a fighter and climb alone. Each arena remembers your best solo climb here. Race the blue ghost on the same route. The gold line marks your record, and the gap compares your peak with the ghost at the same time. Turn Ghost off to hide the replay and keep recording.',
+        '<strong>Laava · Yksin.</strong> Valitse hahmo ja kiipeä yksin. Jokaisen kentän paras nousu tallentuu tälle laitteelle. Kisaa sinistä haamua vastaan samalla reitillä. Kultaviiva näyttää ennätyksesi. Erotus vertaa sinun ja haamun korkeimpia kohtia samalla hetkellä. Voit piilottaa haamun menettämättä tallennusta.')+'</p>'+
       '<p>'+say('<strong>Overtime in other modes.</strong> Lava rises when time runs out. Each burn adds 18% damage and launches you higher.','<strong>Muiden pelimuotojen jatkoaika.</strong> Ajan päätyttyä laava nousee. Jokainen osuma laavaan lisää vahinkoa 18 % ja lennättää sinut korkeammalle.')+'</p>'+
       '<p>'+say('<strong>Jump twice.</strong> Tap for a short hop. Down drops through a platform. Dodge just before a hit to slow time. Strike the arrow sign to reverse its direction.','<strong>Hyppää kahdesti.</strong> Napauta hypätäksesi matalalle. Alas pudottaa tason läpi. Viime hetken väistö hidastaa aikaa. Iske nuolikylttiä kääntääksesi sen.')+'</p>'+
       '<div class="bindings">'+['','P1','P2','P3','P4',
@@ -178,7 +231,11 @@
       (showTouch()?'<p>'+say('Touch controls P1. Use gamepads or a keyboard for other players.','Kosketus ohjaa pelaajaa 1. Muut pelaavat ohjaimilla tai näppäimistöllä.')+'</p>':'')+
       '</div><div class="helpGrid">'+
       '<div class="guide"><h3>K. Artio</h3><p>'+say('Swing the scythe to reflect bullets. Special spins. Attack with ↑ for a launcher or ↓ for a slam.','Heijasta luodit viikatteella. Erikoisliike pyöräyttää. Iske ylös tai alas suuntanapilla.')+'</p><p><strong>↑ + '+say('Special','Erikois')+'</strong> '+say('hooks the ledge from below.','tarttuu reunaan alhaalta.')+'</p></div>'+
-      '<div class="guide" style="border-color:var(--ice)"><h3 style="color:var(--ice)">Agentti Jotain</h3><p>'+say('Fire two shots per burst. Special punches and kicks. ↑ + Attack uppercuts. ↓ + Special smoke dashes.','Ammu kaksi luotia. Erikoisliike lyö ja potkaisee. ↑ + isku lyö ylös. ↓ + erikois tekee savusyöksyn.')+'</p><p><strong>↑ + '+say('Special','Erikois')+'</strong> '+say('fires down to boost you up.','ampuu alas ja nostaa sinua.')+'</p></div></div></div>');
+      '<div class="guide" style="border-color:var(--ice)"><h3 style="color:var(--ice)">Agentti Jotain</h3><p>'+say('Fire two shots per burst. Special punches and kicks. ↑ + Attack uppercuts. ↓ + Special smoke dashes.','Ammu kaksi luotia. Erikoisliike lyö ja potkaisee. ↑ + isku lyö ylös. ↓ + erikois tekee savusyöksyn.')+'</p><p><strong>↑ + '+say('Special','Erikois')+'</strong> '+say('fires down to boost you up.','ampuu alas ja nostaa sinua.')+'</p></div>'+
+      '<div class="guide" style="border-color:#4afad7"><h3 style="color:#4afad7">Kipinä</h3><p>'+say('Kick on skates. ↑ + Attack flips upward. ↓ + Attack dives and rebounds on a hit. Special dashes under bullets. ↓ + Special clears shots with a pulse.',
+        'Potkaise luistimilla. ↑ + isku tekee voltin. ↓ + isku syöksyy alas ja ponnahtaa osumasta. Erikoisliike syöksyy luotien ali. ↓ + erikois tuhoaa ammukset sähköpulssilla.')+'</p><p><strong>↑ + '+say('Special','Erikois')+'</strong> '+say('zigzags up in a lightning bolt.','nousee ylös salaman tavoin.')+'</p></div>'+
+      '<div class="guide" style="border-color:#ff6570"><h3 style="color:#ff6570">Karhu</h3><p>'+say('Swing a heavy gauntlet or launch with ↑ + Attack. ↓ + Attack stomps both sides on landing. Special fires ice. Time ↓ + Special to counter a hit or reflect a shot.',
+        'Lyö teräsnyrkillä tai suuntaa isku ylös. ↓ + isku tömähtää maahan ja osuu molemmin puolin. Erikoisliike ampuu jäätä. Ajoita ↓ + erikois vastaiskuun tai heijasta ammus.')+'</p><p><strong>↑ + '+say('Special','Erikois')+'</strong> '+say('leaps with a frosty uppercut.','nostaa sinut jääkoukulla.')+'</p></div></div></div>');
   }
   function offlineStatus(){
     if(Platform.status==='ready')return say('Ready for offline play','Voit pelata ilman verkkoyhteyttä.');
@@ -217,6 +274,7 @@
       button('title',say('Main menu','Päävalikko'),'smallBtn','back')+'</div>');
   }
   function end(){
+    if(game.solo)return soloResults();
     const winner=game.players.filter(p=>p.team===game.winner);
     const heading=game.winner<0?say('Draw!','Tasapeli!'):config.mode===2?(game.winner===0?say('Victory!','Voitto!'):say('Defeat','Häviö')):
       config.mode===1?say('Team ','Joukkue ')+(game.winner===0?'A':'B')+say(' wins!',' voitti!'):
@@ -227,6 +285,18 @@
         '<div style="--color:'+View.colors[p.id]+'"><b>'+(p.cpu?'CPU '+(p.id+1):'P'+pid(p,game.players))+' · '+View.names[p.kind]+'</b><span>'+p.kos+' KO</span><span>'+p.dealt+'% '+say('dealt','tehty')+'</span><span>◆ '+p.stocks+'</span></div>').join('')+'</div>')+
       '<div class="hbox">'+major('restart',say('Rematch','Uusinta'),'quick')+major('local',say('Local play','Lähipeli'),'friends',true)+'</div>'+
       button('title',say('Main menu','Päävalikko'),'smallBtn','back')+'</div>');
+  }
+  function soloResults(){
+    const p=game.players[0],best=SoloRun.best(game.stage.id);
+    const label=game.newRecord?say('New best!','Uusi ennätys!'):say('Solo climb','Yksinpeli');
+    const note=game.run.sessionOnly?say('Storage unavailable · Ghost saved for this session','Tallennustila ei käytössä · Haamu säilyy tämän istunnon'):
+      game.newRecord?say('Ghost saved','Haamu tallennettu'):best?say('Best','Ennätys')+' '+heightText(best.peak):say('Jump to set a record','Hyppää ja tee ennätys');
+    return layer('<div class="stack soloResults"><h3>'+arena().name+' · '+label+'</h3>'+
+      '<h1>'+heightText(p.bestHeight)+'</h1>'+
+      '<div class="winners"><canvas data-kind="'+p.kind+'" data-variant="0" data-dir="1"></canvas></div>'+
+      '<div class="resultNote">'+svg('ghost')+note+'<span>'+(game.tick/60).toFixed(1)+' s</span></div>'+
+      '<div class="hbox">'+major('restart',say('Retry','Uudelleen'),'quick')+
+      major('local',lavaName(),'flame',true)+'</div>'+button('title',say('Main menu','Päävalikko'),'smallBtn','back')+'</div>');
   }
   function raceResults(){
     const time=p=>p.fellAt??game.tick;
@@ -249,7 +319,7 @@
       $('#buttons').innerHTML=['jump','attack','special','dodge'].map((name,i)=>
         '<div class="touchKey" data-action="'+name+'">'+svg(name)+say(name,['hyppy','isku','erikois','väistö'][i])+'</div>').join('');
     }else{
-      ui.innerHTML=({title,local:choose,arenas,help,settings,install,pause,end})[phase]();
+      ui.innerHTML=({title,local:choose,picker,arenas,help,settings,install,pause,end})[phase]();
       for(const img of ui.querySelectorAll('[data-scene]')){
         img.src=assetURL(Stages.find(s=>s.id===img.dataset.scene).art);
       }
@@ -267,7 +337,7 @@
     if(phase==='loading'||active)return;
     const list=[...ui.querySelectorAll('button,input')];
     const current=focused||list.find(b=>b===document.activeElement);
-    const main=list.find(b=>b.getAttribute('aria-pressed')==='true'||b.classList.contains('major'))||list.find(b=>b.tagName==='INPUT')||list[0];
+    const main=list.find(b=>b.classList.contains('major'))||list.find(b=>b.getAttribute('aria-pressed')==='true')||list.find(b=>b.tagName==='INPUT')||list[0];
     if(!main)return;
     if(key==='ok'){
       const chosen=current||main;
@@ -307,7 +377,11 @@
   }
   function match(opts){
     config=opts;
-    game=new Arena(opts);
+    const single=opts.mode===3&&opts.players.length===1;
+    // Pin solo retries to the recorded route. Versus still rolls a new one.
+    const seed=single?SoloRun.best(opts.stage)?.seed:undefined;
+    game=new Arena({...opts,seed});
+    if(game.solo)game.run=new SoloRun(game,prefs.ghost!==false);
     if(game.lavaMode)SFX.climb(true);
     game.players.forEach(p=>{
       p.startStocks=p.stocks;
@@ -337,14 +411,20 @@
     else if(phase==='pause'){SFX.play('resume');setPhase('match')}
     else if(phase==='install'){SFX.play('back');setPhase(installFrom)}
     else if(phase==='help'||phase==='settings'||phase==='arenas'){SFX.play('back');setPhase(parent)}
+    else if(phase==='picker'){SFX.play('back');setPhase('local')}
     else if(phase==='local'||phase==='end'){SFX.play('back');setPhase('title')}
   }
   function cycle(value,list){return list[(list.indexOf(value)+1)%list.length]}
+  function selectFighter(p,kind){
+    p.kind=kind;
+    SFX.play(({artio:'slash',agent:'reload',kipina:'kipinaSelect',karhu:'karhuSelect'})[kind],0,.78);
+    if(solo())prefs.soloKind=kind;
+  }
   function action(cmd){
     if(cmd==='back'||cmd==='pause'||cmd==='resume')return back();
     SFX.play(['quick','lava','fight','restart','local'].includes(cmd)?'confirm':'move');
     const ps=lobby.players,i=+cmd.slice(-1);
-    const add=cpu=>{if(ps.length<4)ps.push({kind:ps.length%2?'agent':'artio',cpu})};
+    const add=cpu=>{if(ps.length<4)ps.push({kind:roster.find(kind=>!ps.some(p=>p.kind===kind)),cpu})};
     if(cmd==='quick')return start(true);
     if(cmd==='lava'||(cmd==='local'&&phase==='title')){
       // Remember the two rosters separately between matches.
@@ -364,10 +444,28 @@
     if(cmd==='rotate')return Platform.landscape();
     if(cmd==='install'){installFrom=phase;return setPhase('install')}
     if(cmd==='prompt')return Platform.install();
-    if(cmd.startsWith('kind'))ps[i].kind=ps[i].kind==='artio'?'agent':'artio';
+    if(cmd.startsWith('cast')){slot=i;return setPhase('picker')}
+    if(cmd.startsWith('choose')){
+      selectFighter(ps[phase==='picker'?slot:0],roster[i]);
+      if(phase==='picker'){save();return setPhase('local')}
+    }
+    if(/^(kind|prev|next)/.test(cmd)){
+      const step=cmd.startsWith('prev')?-1:1;
+      selectFighter(ps[i],roster[(roster.indexOf(ps[i].kind)+step+roster.length)%roster.length]);
+    }
     if(cmd.startsWith('remove'))ps.splice(i,1);
     if(cmd.startsWith('source'))ps[i].cpu=!ps[i].cpu;
     switch(cmd){
+      case 'solo':
+        if(!solo())lobby.rivals=ps.splice(1);
+        break;
+      case 'versus':
+        if(solo()){
+          if(lobby.rivals?.length)ps.push(...lobby.rivals);
+          else add(true);
+        }
+        break;
+      case 'ghost':prefs.ghost=prefs.ghost===false;break;
       case 'defaults':lobby=defaultLobby(lobby.mode===3);prefs.pad=0;prefs.stage=Stages[0].id;break;
       case 'mode':
         // Cycling modes keeps the current party, including any joined pads.
@@ -376,7 +474,7 @@
         }
         lobby.mode=(lobby.mode+1)%4;
         if(lobby.mode===2){lobby.players=ps.filter(p=>!p.cpu)}
-        else if(ps.length===1)add(true);
+        else if(lobby.mode!==3&&ps.length===1)add(true);
         if(lobby.mode===1&&ps.length===2){add(true);add(true)}
         break;
       case 'stocks':lobby.stocks=cycle(lobby.stocks,[1,2,3,4,5]);break;
@@ -388,6 +486,10 @@
       case 'pad':prefs.pad=(padStart(humanCount(ps))+1)%humanCount(ps)+1;break;
       case 'language':prefs.lang=prefs.lang==='en'?'fi':'en';break;
       case 'touch':prefs.touch=cycle(prefs.touch,['auto','on','off']);break;
+    }
+    if(phase==='local'&&lobby.mode===3){
+      prefs.lavaSolo=solo();
+      if(solo())prefs.soloKind=lobby.players[0].kind;
     }
     save();renderUI();
   }
@@ -440,14 +542,20 @@
     }
     if(outro){
       View.tick(game,true);
-      if(++outro>60){SFX.play('win');setPhase('end')}
+      if(++outro>60){
+        if(!game.solo||game.newRecord)SFX.play('win');
+        setPhase('end');
+      }
       return;
     }
     const previous=game.time;
-    game.step(Controls.read(game.players));View.tick(game);
+    const inputs=Controls.read(game.players);
+    game.step(inputs);
+    if(game.solo)game.run.track(game,inputs[0]);
+    View.tick(game);
     if(game.lavaMode){
       if(game.tick%6===0)SFX.tempo(game.heat);
-      if(game.done){
+      if(game.done&&!game.solo){
         const height=Math.max(0,...game.players.filter(p=>!p.cpu).map(p=>View.metres(p.bestHeight)));
         game.newRecord=height>record();
         if(game.newRecord){
@@ -478,7 +586,7 @@
         shakeOn:prefs.shake,teamMode:config?.mode===1||config?.mode===2,intro,outro,ended:active&&outro,lang:prefs.lang});
       painted=phase;
     }
-    if(phase==='local'||phase==='end'){
+    if(phase==='local'||phase==='picker'||phase==='end'){
       const clock=prefs.still?0:Math.floor(now*.06);
       for(const preview of ui.querySelectorAll('canvas'))View.model(preview,preview.dataset.kind,+preview.dataset.dir,clock,phase==='end');
     }

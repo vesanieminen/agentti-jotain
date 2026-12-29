@@ -11,12 +11,27 @@
   const classic = Stages.find(stage=>stage.id==='pasila');
   const FREE = new Set(['idle','run','jump','fall']);
   const LENGTH = {dodge:17, smoke:20, slash:25, shoot:23, slam:32, kick:24,
-    upper:25, spin:35, combo:29, hook:28, boost:25};
+    upper:25, spin:35, combo:29, hook:28, boost:25,
+    spark:18, flip:24, dive:22, flash:24, bolt:26, pulse:32,
+    knuckle:27, heave:28, stomp:34, clap:36, bound:29, guard:38};
   const cooldowns = ['gun','evade','invuln','drop','boostCD','signCD','shield'];
   const keys = ['jump','dodge','attack','special'];
   const alive = p => p.stocks > 0 && !p.respawn;
-  const width = p => p.kind === 'artio' ? 18 : 17;
-  const height = p => p.kind === 'artio' ? 80 : 78; // cone tip is decorative
+  // Up, neutral, down. Keep the primary jump arc consistent so every
+  // character can reach every shared platform, including in Lava.
+  const kits = {
+    artio:{width:18,height:80,speed:7.55,launch:.975,lift:16.9,
+      attack:['upper','slash','slam'],special:['hook','spin','slam']},
+    agent:{width:17,height:78,speed:8.2,launch:1.01,lift:17.8,
+      attack:['upper','shoot','kick'],special:['boost','combo','smoke']},
+    kipina:{width:17,height:76,speed:9.25,launch:1.075,lift:18.6,
+      attack:['flip','spark','dive'],special:['bolt','flash','pulse']},
+    karhu:{width:24,height:85,speed:6.65,launch:.91,lift:17.5,
+      attack:['heave','knuckle','stomp'],special:['bound','clap','guard']}
+  };
+  const width = p => kits[p.kind].width;
+  const height = p => kits[p.kind].height;
+  const guarding = p => p.action==='guard' && p.frame>=2 && p.frame<=17;
 
   // Active frames, strike box relative to feet, damage, initial launch speed,
   // scaling per 100% and launch angle in degrees. Each phase can hit once.
@@ -31,10 +46,19 @@
             [9,11,-4,54,-73,-20, 3,1.8,0,8],
             [16,20,-8,66,-75,-14, 10,9,15,34]],
     hook:  [[2,13,-30,65,-125,-15, 9,7,10,67]],
-    boost: [[1,8,-33,33,-12,73, 10,8,11,-77]]
+    boost: [[1,8,-33,33,-12,73, 10,8,11,-77]],
+    spark: [[3,8,-5,74,-68,-16, 9,7,12,30]],
+    flip:  [[4,12,-55,55,-132,-36, 11,8,14,76]],
+    dive:  [[4,13,0,55,-41,20, 10,8,13,-59]],
+    flash: [[3,12,-31,48,-73,-12, 11,8,13,32]],
+    bolt:  [[1,13,-37,43,-108,-16, 8,7,11,70]],
+    pulse: [[7,14,-114,114,-122,10, 12,9,13,38]],
+    knuckle:[[7,13,-5,92,-80,-23, 16,9,15,32]],
+    heave: [[6,14,-24,68,-135,-31, 14,10,15,74]],
+    stomp: [[9,17,-34,44,-49,19, 17,10,16,-66]],
+    bound: [[1,13,-40,65,-128,-18, 12,8,12,68]]
   };
-  const attackSounds = {slash:'slash',upper:'slash',kick:'combo',hook:'hook',boost:'boost',
-    spin:'spin',combo:'combo',smoke:'smoke',dodge:'dodge'};
+  const attackSounds = {upper:'slash',kick:'combo'};
 
   function pose(p, action) {
     p.action = action;
@@ -72,7 +96,7 @@
       this.shots = [];
       this.events = [];
       this.players = players.map((cfg,index)=>({
-        id:cfg.id ?? index, kind:cfg.kind, team:cfg.team ?? index, cpu:!!cfg.cpu,
+        id:cfg.id ?? index, kind:cfg.kind ?? 'artio', team:cfg.team ?? index, cpu:!!cfg.cpu,
         stocks:cfg.stocks ?? stocks,kos:0, dealt:0
       }));
       if (this.lavaMode) {
@@ -202,7 +226,7 @@
 
     act(p) {
       const {x,y} = p.control;
-      const agent = p.kind==='agent';
+      const kit=kits[p.kind];
       const q = p.queued;
       if (q.dodge && !p.evade && (p.ground || p.airDodge)) {
         const d=q.dodge;
@@ -211,7 +235,7 @@
         pose(p,'dodge');
         p.invuln=Math.max(p.invuln,10);
         p.evade=32;
-        p.vx=p.dir*(agent?11:10);
+        p.vx=p.dir*(p.kind==='agent'?11:10);
         if (!p.ground) {
           p.airDodge=false;
           const mag=Math.hypot(d.x,d.y)||1;
@@ -233,20 +257,13 @@
       }
       const s=q.special;
       const a=q.attack || (p.held.attack && !p.cpu ? {x,y} : null);
-      let action='';
-      if (s) {
-        if (s.y<0) {
-          if (!p.boostCD && (p.ground||p.recovery)) action=agent?'boost':'hook';
-        } else if (s.y>0) {
-          if (!agent) action='slam';
-          else if (!p.evade && (p.ground||p.airDodge)) action='smoke';
-        } else action=agent?'combo':'spin';
-        if (action) delete q.special;
-      }
+      let action=s && kit.special[s.y+1];
+      if (action && s.y<0 && (p.boostCD || !(p.ground||p.recovery))) action='';
+      if ((action==='smoke'||action==='flash') && (p.evade || !(p.ground||p.airDodge))) action='';
+      if (action) delete q.special;
       if (!action && a) {
-        if (a.y<0) action='upper';
-        else if (a.y>0) action=agent?'kick':'slam';
-        else if (!agent || !p.gun) action=agent?'shoot':'slash';
+        action=kit.attack[a.y+1];
+        if (action==='shoot' && p.gun) action='';
         if (action) delete q.attack;
       }
       if (!action) return;
@@ -256,29 +273,36 @@
       if (action==='shoot') p.gun=35;
       if (action==='slash' || action==='combo') p.vx+=p.dir*2.7;
       if (action==='kick') p.vx=p.dir*7;
+      if (action==='spark') p.vx=p.dir*6;
+      if (action==='guard' || action==='pulse') p.vx*=.25;
+      if (action==='flash') {
+        // A horizontal burst uses the same air option as a dodge.
+        p.evade=28;
+        if (!p.ground) p.airDodge=false;
+      }
       if (action==='smoke') {
         p.vx=14*p.dir;
         p.vy=0; p.evade=40; p.invuln=13;
         if (!p.ground) p.airDodge=false;
       }
-      if (action==='boost'||action==='hook') {
+      if (action===kit.special[0]) {
         p.ground=false; p.coyote=0; p.rising=false; p.recovery=false;
         p.boostCD=35;
-        p.vx=3.5*p.dir; p.vy=agent?-17.8:-16.9;
+        p.vx=3.5*p.dir; p.vy=-kit.lift;
         const main=this.stage.decks[0];
         const edge=p.x<0 ? main.l : main.r;
         const over=(p.x-edge)*sign(edge);
-        if (!agent && over>=-14 && over<127 && p.y>28 && p.y<191 && this.lavaY>0) {
+        if (action==='hook' && over>=-14 && over<127 && p.y>28 && p.y<191 && this.lavaY>0) {
           p.hook = {x:edge,y:0};
           p.dir=-sign(p.x);
           p.invuln=Math.max(p.invuln,6);
         }
       }
-      if (attackSounds[action]) this.emit(attackSounds[action],p);
+      if (action!=='shoot' && action!=='slam') this.emit(attackSounds[action]||action,p);
     }
 
     move(p) {
-      const agent=p.kind==='agent', {x,y}=p.control;
+      const {x,y}=p.control;
       for (const k of cooldowns) if (p[k]) p[k]--;
       if (p.stun) p.stun--;
       if (p.coyote && !p.ground) p.coyote--;
@@ -292,7 +316,7 @@
         p.y+=1; p.vy=2;
       }
       // Successful strikes may be jump- or dodge-cancelled during recovery.
-      const cancel = (p.connected && p.frame>=LENGTH[p.action]-7 && (p.queued.jump || p.queued.dodge)) ||
+      const cancel = (p.connected && p.frame>=(p.action==='guard'?22:LENGTH[p.action]-7) && (p.queued.jump || p.queued.dodge)) ||
          (p.action==='dodge' && this.tick-p.perfect<12 && p.frame>=8);
       if (FREE.has(p.action) || cancel) this.act(p);
       for (const k of keys) if (p.queued[k] && --p.queued[k].left===0) delete p.queued[k];
@@ -300,13 +324,19 @@
       const state=p.action, t=p.frame, free=FREE.has(state);
       if (free && x) p.dir=x;
       if (state==='shoot' && (t===2 || t===9)) {
-        const b={owner:p.id,x:p.x+58*p.dir,y:p.y-51,dir:p.dir,vx:15*p.dir,vy:0,
+        const b={owner:p.id,origin:p.x,x:p.x+58*p.dir,y:p.y-51,dir:p.dir,vx:15*p.dir,vy:0,
           life:33,reflected:false,second:t===9,sign:false,returned:false};
         this.shots.push(b);
         p.vx-=p.dir*1.35;
         this.emit('shoot',p,{x:b.x,y:b.y,second:b.second});
       }
       if (state==='slam' && t===10) this.emit('slam',p);
+      if (state==='knuckle' && t===6) p.vx=p.dir*5.2;
+      if (state==='clap' && t===10) {
+        this.shots.push({owner:p.id,origin:p.x,x:p.x+42*p.dir,y:p.y-48,dir:p.dir,vx:12*p.dir,vy:0,
+          life:26,ice:true,radius:18,reflected:false,sign:false,returned:false});
+        p.vx=-3*p.dir;
+      }
       if (state==='combo' && (t===9 || t===16)) {
         this.emit('combo',p);
         p.vx+=p.dir*2.7;
@@ -328,7 +358,7 @@
         // Even a quick tap clears one row in the climbing course.
         if (p.rising && p.vy<-8 && !p.held.jump) p.vy=this.lavaMode?Math.max(-14.9,p.vy):-8;
         if (p.vy>=-8) p.rising=false;
-        const speed = (agent?8.2:7.55) * (free ? 1 : state==='spin' ? .72 : .48);
+        const speed = kits[p.kind].speed * (free ? 1 : state==='spin' ? .72 : .48);
         let accel = p.ground ? (x?1.85:2.05) : (x ? .82 : .4);
         if (this.lavaMode && !p.ground) accel=x?1.15:.72;
         if (!free) accel*=.58;
@@ -337,6 +367,17 @@
         if (free && y>0 && !p.ground && p.vy>0) p.vy=Math.max(13,p.vy);
         if ((state==='kick' && t>=4 && t<14) || (state==='slam' && t>=7 && t<17))
           p.vy=Math.max(17,p.vy);
+        if (state==='flash' && t>=3 && t<=13) {
+          p.vx=t===13?3*p.dir:15*p.dir;
+          p.vy=0;
+        }
+        if (state==='bolt' && t<14) p.vx=p.dir*(t<5?9:t<10?-9:6);
+        if (state==='dive' && !p.connected && t>=3 && t<=13) {
+          p.vx=8*p.dir; p.vy=15;
+        }
+        if (state==='stomp' && t>=6 && t<=17) {
+          p.vx*=.68; p.vy=20;
+        }
       }
       // Only a launch can knock a player out through the top. Ease out a
       // double jump chained into an upwards special near the upper boundary.
@@ -384,6 +425,7 @@
       if (i===-1) return;
       let [,,left,right,top,bottom,damage,base,growth,angle] = ms[i];
       if (p.action==='slam' && p.ground) { left=-91; right=110; }
+      if (p.action==='stomp' && p.ground) { left=-115; right=115; angle=44; }
       const board=this.stage.sign;
       if (board && !this.signTimer && board.y<this.lavaY && (board.x-p.x)*p.dir>=left-29 &&
           (board.x-p.x)*p.dir<=right+29 && p.y+top<=board.y+21 && p.y+bottom>=board.y-19) {
@@ -405,6 +447,7 @@
     bullet(b) {
       const p=this.players.find(q=>q.id===b.owner);
       if (--b.life<=0 || b.y>=this.lavaY) return false;
+      const radius=b.radius||0;
       const prev=b.x;
       b.x+=b.vx;
       const board=this.stage.sign;
@@ -415,30 +458,55 @@
         b.dir=this.signDir;
         this.emit('sign',p,{x:b.x,y:b.y,dir:b.dir});
       }
+      // Include the gap between the muzzle and shoulder at point blank.
+      const tail=b.origin??prev;
+      b.origin=null;
       let hit, dist=Infinity;
       for (const q of this.players) {
-        if ((q.team===p.team && !(b.returned && q===p)) || !alive(q) || q.y-height(q)>b.y || q.y<b.y) continue;
+        if ((q.team===p.team && !(b.returned && q===p)) || !alive(q) ||
+            q.y-height(q)>b.y+radius || q.y<b.y-radius) continue;
         const dx=(b.x-q.x)*q.dir;
+        // Flash slides under pistol fire but a full ice wave catches it.
+        if (!b.ice && q.action==='flash' && q.frame>=3 && q.frame<=12) continue;
+        if (q.action==='pulse' && q.frame>=7 && q.frame<=14 && abs(dx)<114+radius) {
+          this.emit('parry',q,{x:b.x,y:b.y,dir:-b.dir});
+          return false;
+        }
         if ((q.action==='slash' && q.frame>=4 && q.frame<=14 && dx>=-6 && dx<=116 &&
             b.vx*q.dir<0) || (q.action==='spin' && q.frame>=4 && q.frame<=22 && abs(dx)<94)) {
-          b.dir=-sign(b.vx); b.vx=b.dir*19;
-          b.owner=q.id; b.reflected=true; b.life=31; b.returned=false;
-          q.connected=true;
+          this.reflect(b,q);
           this.emit('parry',q,{x:b.x,y:b.y,dir:b.dir});
-          this.freeze=Math.max(this.freeze,3);
           return true;
         }
-        // Spawn the projectile at the muzzle, but cover the point-blank
-        // space between barrel and shoulder on the first frame as well.
-        const tail=b.life===32?prev-sign(b.vx)*58:prev;
-        if (Math.min(tail,b.x)>q.x+width(q) || Math.max(tail,b.x)<q.x-width(q)) continue;
+        if (Math.min(tail,b.x)>q.x+width(q)+radius || Math.max(tail,b.x)<q.x-width(q)-radius) continue;
         if (q.invuln) { this.evaded(q); continue; }
         if (abs(tail-q.x)<dist) { hit=q; dist=abs(tail-q.x); }
       }
       if (!hit) return true;
-      const [damage,base,growth,angle]=b.reflected?[10,8,12,30]:b.second?[6,6,9.5,24]:[4,2,1,6];
-      this.contact(hit,{p,dir:b.dir,damage,base,growth,angle,kind:'bullet'});
+      if (guarding(hit)) {
+        this.counter(hit);
+        this.reflect(b,hit);
+        return true;
+      }
+      const [damage,base,growth,angle]=b.ice?[12,8,11,33]:
+        b.reflected?[10,8,12,30]:b.second?[6,6,9.5,24]:[4,2,1,6];
+      this.contact(hit,{p,dir:b.dir,damage,base,growth,angle,kind:b.ice?'ice':'bullet'});
       return false;
+    }
+
+    reflect(b,q) {
+      b.dir=-sign(b.vx); b.vx=b.dir*19;
+      b.owner=q.id; b.reflected=true; b.life=31; b.returned=false;
+      q.connected=true;
+      this.freeze=Math.max(this.freeze,3);
+    }
+
+    counter(q) {
+      q.frame=18;
+      q.connected=true;
+      q.invuln=9;
+      this.freeze=Math.max(this.freeze,3);
+      this.emit('counter',q);
     }
 
     evaded(q) {
@@ -452,6 +520,12 @@
 
     contact(q,h) {
       if (q.invuln) { this.evaded(q); return; }
+      if (guarding(q)) {
+        this.counter(q);
+        this.contact(h.p,{p:q,dir:sign(h.p.x-q.x)||q.dir,damage:14,
+          base:9,growth:15,angle:41,kind:'counter'});
+        return;
+      }
       const prev=this.hits.get(q);
       if (!prev || prev.damage<h.damage) this.hits.set(q,h);
     }
@@ -459,10 +533,15 @@
     hurt(q,{p,dir,damage,base,growth,angle,kind}) {
       q.damage=Math.min(999,q.damage+damage);
       if (p!==q) { p.dealt+=damage; p.connected=true; }
+      // A landed dive rebounds. Trading hits never cancels a launch.
+      if (kind==='dive' && !this.hits.has(p)) {
+        p.vy=-11.2; p.vx*=.5;
+        p.ground=p.rising=false; p.coyote=0;
+      }
       // Shorter trajectories at low damage keep combos in reach, then
       // progressively open up to full knockback as the stock wears on.
       const scaling = growth>1 ? .82+.18*Math.min(1,q.damage/90) : 1;
-      const launch=(base+growth*q.damage*.01)*scaling*(q.kind==='artio' ? .975 : 1.01);
+      const launch=(base+growth*q.damage*.01)*scaling*kits[q.kind].launch;
       const speed=this.lavaMode ? Math.min(11,launch*.72) : launch;
       const rad=angle*Math.PI/180;
       q.vx=dir*Math.cos(rad)*speed;
@@ -524,6 +603,7 @@
     // survival override attack plans. Only react to visible threats.
     brain(p) {
       const u=p.ai, d=this.difficulty, agent=p.kind==='agent';
+      const skater=p.kind==='kipina', bear=p.kind==='karhu';
       const x=p.x, y=p.y, inward=-sign(x);
       const home={x:inward,y:0};
       const main=this.stage.decks[0];
@@ -575,6 +655,7 @@
         return src.team!==p.team && abs(b.y-y+43)<37 && b.vx*(x-b.x)>0 && abs(b.x-x)<215;
       });
       const incoming=q.frame<6 && moves[q.action] && near && same;
+      const ahead=toward>0?main.r-x:x-main.l;
       if (dy>70 && p.ground && y<0 && q.y<this.lavaY-48) go.y=1;
       if (ready && p.ground && dy<-168 && gap<405 && !danger) {
         u.goal=this.landing(p,q);
@@ -584,13 +665,16 @@
         }
       }
       if (ready && (danger||incoming) && this.random()<[.14,.42,.66][d]) {
-        if (!agent && danger && gap>118 && this.random()<.78) go.attack=true;
+        if (bear && this.random()<.71) { go.special=true; go.y=1; }
+        else if (skater && danger && !p.evade && ahead>200 && q.kind==='agent') go.special=true;
+        else if (skater && danger && this.random()<.54) { go.special=true; go.y=1; }
+        else if (p.kind==='artio' && danger && gap>118 && this.random()<.78) go.attack=true;
         else if (!p.evade) go.dodge=true;
         else go.jump=true;
       } else if (ready && dy<-61) {
         if (gap<65 && dy>=(agent?-112:-129)) { go.y=-1; go.attack=true; }
         else if (gap<210 && (p.ground||p.vy>1) && dy<-82) go.jump=true;
-      } else if (ready && dy>55 && gap<68 && !p.ground) {
+      } else if (ready && dy>55 && gap<68 && !p.ground && (!skater||ahead>110)) {
         go.y=1; go.attack=true;
       } else if (ready && this.random()>[.26,.09,.015][d]) {
         const r=this.random();
@@ -602,6 +686,20 @@
           } else if (same && gap<460 && !p.gun) go.attack=true;
           else if (gap<190 && r<.19) go.jump=true;
           else if (gap>115 && gap<300 && room>170 && r<.53) go.x=-toward;
+        } else if (skater) {
+          if (same && gap<95) {
+            if (r<.31) { go.special=true; go.y=1; }
+            else { go.attack=true; if (r<.49) go.y=-1; }
+          } else if (same && gap<220 && ahead>200 && !p.evade && (p.ground||p.airDodge)) {
+            go.special=true;
+          } else if (gap<240 && p.ground && r<.19) go.jump=true;
+        } else if (bear) {
+          if (same && gap<108) {
+            go.attack=true;
+            if (r<.24) go.y=1;
+            else if (r<.46) go.y=-1;
+          } else if (same && gap<345 && r<.75) go.special=true;
+          else if (gap>190 && !p.evade && r<.31) go.dodge=true;
         } else if (same && gap<115+10*d) {
           if (r<.18) go.special=true;
           else { go.attack=true; if (r<.36) go.y=1; }

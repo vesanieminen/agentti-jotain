@@ -1,0 +1,48 @@
+# VÄISTÄ!
+
+[Play on GitHub Pages](https://vesanieminen.github.io/agentti-jotain/)
+
+A browser platform fighter set above the tracks at Pasila station. Choose **Quick fight** for K. Artio vs a CPU Agentti Jotain. **Local play** lets you change fighters by selecting their names, add people or CPUs, switch modes, and set CPU strength, lives and the time limit. Settings include English and Finnish.
+
+- **Free-for-all** supports two to four fighters.
+- **Teams** pits A against B with friendly fire disabled. Odd-numbered slots form team A.
+- **Co-op** lets one to four people fight together against two CPUs. The game scales enemy lives with party size.
+
+### Controls
+
+| Player | Move | Jump | Attack | Special | Dodge |
+| --- | --- | --- | --- | --- | --- |
+| 1 | W A S D | Space | F | G | H |
+| 2 | Arrows | M | J | K | L |
+| 3 | 2 up, 1 left, 4 down, 3 right | Z | X | C | V |
+| 4 | Numpad 8, 4, 5, 6 | Num 0 | Num 1 | Num 2 | Num 3 |
+| Standard gamepad | Stick / D-pad | A or Y | X | B | Shoulder |
+
+Press Esc or Start to pause. On a shared keyboard some combinations can be limited by hardware key rollover. Connect gamepads before starting a match and press a button to let the browser recognize each one. The lobby shows assigned controller numbers. On phones, use the touch stick and buttons for P1 and pair gamepads or a keyboard for other players. Landscape offers a wider view. Audio begins after an interaction.
+
+### Moves
+
+The higher the damage percentage, the farther a hit sends you. Launch rivals out of the arena to take a life. If time runs out, remaining lives decide the winner, then lower damage breaks ties.
+
+Double jump, shorten a jump by releasing early, press down through the side platforms, and dodge on the ground or in the air. Time a dodge just before contact to slow the action. Directional input influences your trajectory when launched. Strike the arrow board above the left platform to turn it. It redirects bullets and launched fighters.
+
+| Input | K. Artio | Agentti Jotain |
+| --- | --- | --- |
+| Attack | Scythe swing, reflects bullets | Two shots and a brief cooldown |
+| Up + attack | Rising slash | Uppercut |
+| Down + attack | Slam | Diving kick |
+| Special | Spinning slash | Punch and kick combo |
+| Up + special | Rising hook, catches the ledge from below | Downward gun boost |
+| Down + special | Slam | Smoke dash |
+| Dodge | Dash | Slide |
+
+### Development
+
+The game uses Canvas 2D and Web Audio. There are no runtime dependencies or build steps. Serve this directory with any static web server, e.g. `python3 -m http.server 3000`. Use a recent Node.js release for the following commands.
+
+- `node --test tests/engine.cjs` runs deterministic simulation tests.
+- `node tools/standalone.cjs ../vaista.html` builds an offline HTML edition with embedded art, fonts and sounds.
+
+The simulation runs at a fixed 60 Hz. `engine.js` owns combat and CPU decisions, `fighters.js` draws articulated sprites, `render.js` handles Pasila, camera, HUD and effects, `input.js` maps devices, `sound.js` handles audio, and `game.js` controls the menus and match loop.
+
+The original soundtrack is **Yövuoro**. Barlow, Barlow Condensed and Tomorrow are distributed under their SIL Open Font Licenses in [licenses](licenses/).

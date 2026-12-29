@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#090d28">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="description" content="VÄISTÄ! A local pixel-art platform fighter in Pasila. Duel the CPU or battle with up to four players on one screen.">
+  <title>VÄISTÄ! — Pasila</title>
+  <link rel="icon" href="assets/cone.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="stage">
+    <canvas id="world" aria-label="Pasila fighting arena"></canvas>
+    <div id="ui"></div>
+    <div id="touch" hidden>
+      <div id="stick" aria-label="Move"><i></i><b></b></div>
+      <div id="buttons"></div>
+    </div>
+    <div id="wipe"></div>
+    <div id="load"><div>VÄISTÄ!</div><span></span></div>
+  </main>
+  <script>
+    window.assetURL = path => window.embedded?.[path] || path;
+    window.loadImage = path => new Promise((ok,fail)=>{
+      const pic=new Image(); pic.onload=()=>ok(pic); pic.onerror=()=>fail(path); pic.src=assetURL(path);
+    });
+  </script>
+  <script src="engine.js"></script>
+  <script src="fighters.js"></script>
+  <script src="sound.js"></script>
+  <script src="render.js"></script>
+  <script src="input.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

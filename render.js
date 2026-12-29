@@ -567,7 +567,7 @@
     if(!ghost?.stocks||game.done)return;
     const p=game.players[0],x=round(ghost.x),y=round(ghost.y);
     const ceiling=((layout.top?layout.bottom+7*dpr:H*.1)-dy)/u;
-    const off=y-110<ceiling;
+    const side=y>ceiling&&y-117<ceiling+13*scale;
     const together=abs(p.x-x)<56*scale&&abs(p.y-y)<65;
     if(y>=game.lavaY+106)return;
     if(y>ceiling){
@@ -593,12 +593,15 @@
     }
     // At the start, or when following an identical line, keep both labels
     // readable even if the player is covering the whole ghost sprite.
-    const tx=together?p.x+(p.x>0?-61:61)*scale:x;
-    const ty=together?tagY(p)-12*scale:y-117;
+    // At the top edge slide the label to the side of the visible sprite.
+    // Only show the upward pointer once it is truly offscreen.
+    const offset=side?(x>195?-1:1)*(45+42*scale):0;
+    const tx=together?p.x+(p.x>0?-61:61)*scale:x+offset;
+    const ty=together?tagY(p)-12*scale:y-(side?58:117);
     c.save();c.translate(tx,max(ceiling+13*scale,ty));c.scale(scale,scale);
     path([-35,-11,36,-11,31,9,-38,9],'#072442');
     rect(-33,8,64,2,ice);
-    if(off)path([-6,-12,0,-18,6,-12],ice);
+    if(y<=ceiling)path([-6,-12,0,-18,6,-12],ice);
     text(lang==='fi'?'HAAMU':'GHOST',-1,0,15,ice);
     c.restore();
   }

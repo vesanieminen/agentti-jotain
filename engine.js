@@ -8,9 +8,7 @@
   const abs = Math.abs, sign = Math.sign;
   const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
   const approach = (x, target, amount) => x + clamp(target - x, -amount, amount);
-  const DEAD = {left:-640, right:640, top:-490, bottom:325};
-  const SIDE = 128, EDGE = 400;
-  const decks = [{l:-400,r:400,y:0}, {l:-373,r:-227,y:-SIDE}, {l:227,r:373,y:-SIDE}];
+  const classic = Stages.find(stage=>stage.id==='pasila');
   const FREE = new Set(['idle','run','jump','fall']);
   const LENGTH = {dodge:17, smoke:20, slash:25, shoot:23, slam:32, kick:24,
     upper:25, spin:35, combo:29, hook:28, boost:25};
@@ -55,10 +53,13 @@
   }
 
   class Arena {
-    constructor({players,stocks=3,seconds=180,difficulty=1,seed}={}) {
+    constructor({players,stocks=3,seconds=180,difficulty=1,seed,stage='pasila'}={}) {
+      this.stage = Stages.find(s=>s.id===stage) || classic;
       this.seed = seed ?? Math.floor(Math.random() * 4294967296);
       this.rng = this.seed >>> 0;
-      this.time = Math.round(seconds * 60);
+      this.time = Math.max(0,Math.round(seconds * 60));
+      this.overtime = 0;
+      this.lavaY = Infinity;
       this.tick = 0;
       this.freeze = 0;
       this.slow = 0;
@@ -81,8 +82,10 @@
         groups[side].push(p);
       });
       groups.forEach((group,i)=>{
-        const xs = group.length<3 ? [152,300] : [82,300,256,166];
-        group.forEach((p,j)=>body(p,(i?1:-1)*xs[j],j===1?-SIDE:0));
+        group.forEach((p,j)=>{
+          const {x,y}=this.stage.spawns[i][j];
+          body(p,x,y);
+        });
       });
     }
 
@@ -92,6 +95,43 @@
     }
     emit(type,p,extra) {
       this.events.push({type,id:p.id,x:p.x,y:p.y,dir:p.dir,...extra});
+    }
+
+    spawnCenter() {
+      // Take one snapshot for simultaneous respawns. Rejoin the survivors
+      // even if everyone has crossed to one end of a large map.
+      const live=this.players.filter(alive), main=this.stage.decks[0];
+      const average=key=>live.reduce((sum,q)=>sum+q[key],0)/Math.max(1,live.length);
+      const margin=150+Math.floor((this.players.length-1)/2)*93;
+      return {x:clamp(average('x'),main.l+margin,main.r-margin), y:average('y')};
+    }
+
+    respawn(p,center) {
+      const offset=(p.id%2 ? 1 : -1)*(70+Math.floor(p.id/2)*93);
+      const y=Math.min(-222,center.y-140,this.lavaY-220);
+      body(p,center.x+offset,Math.max(this.stage.bounds.top+90,y));
+      p.ground=false; p.coyote=0;
+      p.shield=110; p.invuln=110;
+      this.emit('respawn',p);
+    }
+
+    burn(p) {
+      // No attack credit goes to the lava. A recent attacker can still
+      // earn the KO for knocking someone in. Give the victim air options
+      // on the way back down so they can steer onto a remaining platform.
+      const damage=18;
+      p.damage=Math.min(999,p.damage+damage);
+      const speed=14+p.damage*.12+Math.min(5,this.overtime/180);
+      p.y=this.lavaY;
+      p.vx*=.55;
+      p.vy=-speed;
+      p.stun=Math.round(8+speed*.79);
+      p.ground=p.rising=false;
+      p.coyote=p.boostCD=p.shield=p.invuln=0;
+      p.airJump=p.airDodge=p.recovery=true;
+      pose(p,'hurt');
+      this.freeze=Math.max(this.freeze,4);
+      this.emit('burn',p,{vx:p.vx,vy:p.vy,damage,power:Math.min(1,speed/26)});
     }
 
     // Buffer edges, including taps during hitstop. The button pressed at the
@@ -114,17 +154,23 @@
       if (this.freeze>0) { this.freeze--; return; }
       if (this.slow>0 && this.slow-- % 2) return;
       this.tick++;
-      this.time--;
+      const bounds=this.stage.bounds;
+      if (this.time>0) this.time--;
+      if (!this.time) {
+        this.overtime++;
+        // Five seconds to clear the main deck. Keep a last pocket of air
+        // for respawns, shallow enough for even a fresh stock to get KO'd.
+        this.lavaY=Math.max(bounds.top+240,180-(this.overtime-1)*.6);
+        if (this.overtime===1) this.events.push({type:'overtime',x:0,y:this.lavaY});
+      }
       if (this.signTimer) this.signTimer--;
+      let center;
       for (const p of this.players) {
         if (!p.stocks) continue;
-        if (p.respawn && !--p.respawn) {
-          const x = (p.id%2 ? 1 : -1) * (70+Math.floor(p.id/2)*93);
-          body(p,x,-222);
-          p.ground=false; p.coyote=0;
-          p.shield=110; p.invuln=110;
-          this.emit('respawn',p);
-        }
+        if (p.respawn===1) this.respawn(p,center??=this.spawnCenter());
+        else if (p.respawn) p.respawn--;
+      }
+      for (const p of this.players) {
         if (p.cpu && alive(p)) this.sample(p,this.brain(p));
       }
       this.hits = new Map();
@@ -135,19 +181,15 @@
       this.shots = this.shots.filter(b=>this.bullet(b));
       for (const [q,h] of this.hits) this.hurt(q,h);
       for (const p of this.players) {
-        if (alive(p) && (p.x<DEAD.left || p.x>DEAD.right || p.y<DEAD.top || p.y>DEAD.bottom))
+        if (!alive(p)) continue;
+        if (p.x<bounds.left || p.x>bounds.right || p.y<bounds.top || p.y>bounds.bottom)
           this.out(p);
+        else if (p.y>=this.lavaY) this.burn(p);
       }
       const teams = new Set(this.players.filter(p=>p.stocks>0).map(p=>p.team));
-      if (teams.size<=1 || !this.time) {
+      if (teams.size<=1) {
         this.done=true;
-        const scores = [...teams].map(team=>{
-          const ps=this.players.filter(p=>p.team===team);
-          return {team,lives:ps.reduce((s,p)=>s+p.stocks,0),
-            damage:ps.reduce((s,p)=>s+(p.stocks?p.damage:0),0)};
-        }).sort((a,b)=>b.lives-a.lives || a.damage-b.damage);
-        const [a,b]=scores;
-        if (a && (!b || a.lives!==b.lives || a.damage!==b.damage)) this.winner=a.team;
+        if (teams.size===1) this.winner=[...teams][0];
       }
     }
 
@@ -216,8 +258,11 @@
         p.ground=false; p.coyote=0; p.rising=false; p.recovery=false;
         p.boostCD=35;
         p.vx=3.5*p.dir; p.vy=agent?-17.8:-16.9;
-        if (!agent && abs(p.x)>=386 && abs(p.x)<527 && p.y>28 && p.y<191) {
-          p.hook = {x:sign(p.x)*EDGE,y:0};
+        const main=this.stage.decks[0];
+        const edge=p.x<0 ? main.l : main.r;
+        const over=(p.x-edge)*sign(edge);
+        if (!agent && over>=-14 && over<127 && p.y>28 && p.y<191 && this.lavaY>0) {
+          p.hook = {x:edge,y:0};
           p.dir=-sign(p.x);
           p.invuln=Math.max(p.invuln,6);
         }
@@ -234,7 +279,7 @@
       if ((p.action==='hurt' && !p.stun) || p.frame>=LENGTH[p.action]) pose(p,'idle');
       // A directional strike on a suspended platform should land on it.
       // Only a down input without an action drops through.
-      if (FREE.has(p.action) && p.ground && p.y===-SIDE && y>0 &&
+      if (FREE.has(p.action) && p.ground && p.y<0 && !p.drop && y>0 &&
           !p.queued.jump && !p.queued.attack && !p.queued.special && !p.held.attack) {
         p.drop=12; p.ground=false; p.coyote=0;
         p.y+=1; p.vy=2;
@@ -265,7 +310,7 @@
         // out of a juggle without cancelling the momentum of a big launch.
         p.vx=p.vx*.985 + x*.145;
         p.vy+=.56 + y*.07;
-      } else if (p.hook && abs(p.x)>EDGE-8 && p.y>-28) {
+      } else if (p.hook && (p.x-p.hook.x)*p.dir<8 && p.y>-28) {
         p.vx=clamp((p.hook.x+p.dir*22-p.x)*.18,-15,15);
         p.vy=-clamp((p.y+45)*.15,10,18);
       } else if ((state==='dodge'||state==='smoke')&&t<11) {
@@ -286,12 +331,11 @@
       }
       // Only a launch can knock a player out through the top. Ease out a
       // double jump chained into an upwards special near the upper boundary.
-      if (!p.stun && p.vy<0) p.vy=Math.max(p.vy,-Math.max(0,p.y-DEAD.top-60)*.15);
+      if (!p.stun && p.vy<0) p.vy=Math.max(p.vy,-Math.max(0,p.y-this.stage.bounds.top-60)*.15);
       p.vy=Math.min(p.vy,20);
       const oldY=p.y, was=p.ground;
       p.x+=p.vx; p.y+=p.vy; p.ground=false;
-      for (const floor of decks) {
-        if (p.drop && floor.y<0) continue;
+      for (const floor of this.stage.decks) {
         if (p.x<floor.l-5 || p.x>floor.r+5 || oldY>floor.y || p.y<floor.y || p.vy<0) continue;
         p.y=floor.y; p.ground=true; p.coyote=6;
         p.airDodge=p.airJump=p.recovery=true;
@@ -304,10 +348,11 @@
         const next=p.ground?(abs(p.vx)>1?'run':'idle'):(p.vy<0?'jump':'fall');
         if (next!==p.action) pose(p,next);
       }
-      if (p.stun && !p.signCD && abs(p.x+300)<46 && abs(p.y+126)<40) {
+      const board=this.stage.sign;
+      if (p.stun && !p.signCD && board.y<this.lavaY && abs(p.x-board.x)<46 && abs(p.y-board.y-43)<40) {
         p.vx=this.signDir*clamp(Math.hypot(p.vx,p.vy)*1.12,12,26);
         p.vy=-8; p.signCD=32;
-        this.emit('sign',p,{dir:this.signDir,x:-300,y:-169});
+        this.emit('sign',p,{dir:this.signDir,x:board.x,y:board.y});
       }
     }
 
@@ -318,10 +363,11 @@
       if (i===-1) return;
       let [,,left,right,top,bottom,damage,base,growth,angle] = ms[i];
       if (p.action==='slam' && p.ground) { left=-91; right=110; }
-      if (!this.signTimer && (-300-p.x)*p.dir>=left-29 && (-300-p.x)*p.dir<=right+29 &&
-        p.y+top<=-148 && p.y+bottom>=-188) {
+      const board=this.stage.sign;
+      if (!this.signTimer && board.y<this.lavaY && (board.x-p.x)*p.dir>=left-29 &&
+          (board.x-p.x)*p.dir<=right+29 && p.y+top<=board.y+21 && p.y+bottom>=board.y-19) {
         this.signDir*=-1; this.signTimer=38;
-        this.emit('sign',p,{dir:this.signDir,x:-300,y:-169,flip:true});
+        this.emit('sign',p,{dir:this.signDir,x:board.x,y:board.y,flip:true});
       }
       const launcher=p.action==='upper' && p.kind==='agent';
       if (launcher) { right=50; top=-112; }
@@ -337,10 +383,11 @@
 
     bullet(b) {
       const p=this.players.find(q=>q.id===b.owner);
-      if (--b.life<=0) return false;
+      if (--b.life<=0 || b.y>=this.lavaY) return false;
       const prev=b.x;
       b.x+=b.vx;
-      if (!b.sign && abs(b.x+300)<38 && abs(b.y+169)<26) {
+      const board=this.stage.sign;
+      if (!b.sign && abs(b.x-board.x)<38 && abs(b.y-board.y)<26) {
         b.sign=true;
         b.returned=this.signDir!==b.dir;
         b.vx=this.signDir*18;
@@ -420,18 +467,57 @@
       this.freeze=Math.max(this.freeze,6);
     }
 
+    // Find a dry landing. When chasing an enemy above us, an intermediate
+    // platform can be a better route than jumping directly underneath them.
+    landing(p,enemy) {
+      let target, best=Infinity;
+      for (const deck of this.stage.decks) {
+        if (deck.y+55>=this.lavaY) continue;
+        const rise=p.y-deck.y;
+        if (enemy && (rise<=0 || rise>295)) continue;
+        const x=clamp(enemy?enemy.x:p.x,deck.l+40,deck.r-40);
+        const gap=abs(x-p.x);
+        const cost=enemy ? gap*.6+abs(x-enemy.x)+1.5*abs(deck.y-enemy.y)+2*Math.max(0,gap-180)
+          : gap+abs(rise);
+        if (cost<best) { target={x,y:deck.y}; best=cost; }
+      }
+      return target;
+    }
+
+    climb(p,target) {
+      const dx=target?target.x-p.x:0;
+      // Begin braking before reaching a narrow platform.
+      const correction=dx-(p.ground?0:p.vx*abs(p.vx)*.6);
+      const go={x:abs(correction)>8?sign(correction):0,y:0};
+      if (p.ground && abs(dx)>165 && this.lavaY-p.y>22) return go;
+      if (p.vy<0) { go.jump=p.rising; return go; }
+      if (target && p.y<target.y && (abs(dx)<25 || p.y+p.vy*7<target.y)) return go;
+      if (p.airJump || p.coyote) go.jump=!p.held.jump;
+      else if (p.recovery && !p.boostCD) { go.special=!p.held.special; go.y=-1; }
+      else if (p.airDodge && !p.evade) { go.dodge=true; go.y=-1; }
+      return go;
+    }
+
     // Bots use delayed decisions with short commitments. Recovery and
     // survival override attack plans. Only react to visible threats.
     brain(p) {
       const u=p.ai, d=this.difficulty, agent=p.kind==='agent';
       const x=p.x, y=p.y, inward=-sign(x);
       const home={x:inward,y:0};
-      if (p.stun) return home;
+      const main=this.stage.decks[0];
+      const room=Math.min(x-main.l,main.r-x);
+      if (p.stun) { u.goal=null; return home; }
       if (this.tick < [40,20,6][d]) return {x:0,y:0};
-      if (abs(x)>EDGE-8 || y>4) {
-        u.plan=0;
+      if (p.ground) u.escaping=false;
+      if (y+48+Math.max(p.vy,0)*5>=this.lavaY) u.escaping=true;
+      if (u.escaping) {
+        u.plan=0; u.goal=null;
+        return this.climb(p,this.landing(p));
+      }
+      if (room<8 || y>4) {
+        u.plan=0; u.goal=null;
         if (p.ground) return home;
-        const far=abs(x)>EDGE+90;
+        const far=room< -90;
         if (p.vy>0 && (y>-27 || far)) {
           if (p.airJump || p.coyote) {
             home.jump=true;
@@ -443,6 +529,10 @@
           }
         } else if (p.vy<0 && p.rising) home.jump=true;
         return home;
+      }
+      if (u.goal) {
+        if (this.tick<u.until && (!p.ground || p.y>u.goal.y)) return this.climb(p,u.goal);
+        u.goal=null;
       }
       if (u.plan-->0) {
         return {x:u.x,y:u.y,jump:u.keepJump && p.vy<0};
@@ -463,13 +553,20 @@
         return src.team!==p.team && abs(b.y-y+43)<37 && b.vx*(x-b.x)>0 && abs(b.x-x)<215;
       });
       const incoming=q.frame<6 && moves[q.action] && near && same;
-      if (dy>70 && p.ground && y===-SIDE) go.y=1;
+      if (dy>70 && p.ground && y<0 && q.y<this.lavaY-48) go.y=1;
+      if (ready && p.ground && dy<-168 && gap<405 && !danger) {
+        u.goal=this.landing(p,q);
+        if (u.goal) {
+          u.until=this.tick+90; u.plan=0;
+          return this.climb(p,u.goal);
+        }
+      }
       if (ready && (danger||incoming) && this.random()<[.14,.42,.66][d]) {
         if (!agent && danger && gap>118 && this.random()<.78) go.attack=true;
         else if (!p.evade) go.dodge=true;
         else go.jump=true;
       } else if (ready && dy<-61) {
-        if (gap<65 && dy>-128) { go.y=-1; go.attack=true; }
+        if (gap<65 && dy>=(agent?-112:-129)) { go.y=-1; go.attack=true; }
         else if (gap<210 && (p.ground||p.vy>1) && dy<-82) go.jump=true;
       } else if (ready && dy>55 && gap<68 && !p.ground) {
         go.y=1; go.attack=true;
@@ -482,26 +579,27 @@
             else { go.special=true; go.y=1; }
           } else if (same && gap<460 && !p.gun) go.attack=true;
           else if (gap<190 && r<.19) go.jump=true;
-          else if (gap>115 && gap<300 && abs(x)<230 && r<.53) go.x=-toward;
+          else if (gap>115 && gap<300 && room>170 && r<.53) go.x=-toward;
         } else if (same && gap<115+10*d) {
           if (r<.18) go.special=true;
           else { go.attack=true; if (r<.36) go.y=1; }
         } else if (same && gap<260 && r<.24 && p.ground) go.jump=true;
         else if (gap>140 && r<.33 && !p.evade) go.dodge=true;
       } else if (ready && this.random()<.67) go.x=0;
-      if (go.x===sign(x) && abs(x)>324 && (abs(q.x)>EDGE || q.y>3)) {
+      if (go.x===sign(x) && room<76 && (q.x<main.l || q.x>main.r || q.y>3)) {
         if (!go.attack && !go.special) go.x=0;
         if (go.dodge) { go.x=inward; go.dodge=false; }
       }
-      u.x=go.x; u.y=go.y; u.keepJump=!!go.jump || (p.rising && p.vy<0);
+      if (p.rising && p.vy<0) go.jump=true;
+      u.x=go.x; u.y=go.y; u.keepJump=!!go.jump;
       if (go.attack || go.special) u.x=gap<80?0:go.x;
-      if (agent && go.attack && !go.y && abs(x)<220 && gap<335) u.x=-toward;
+      if (agent && go.attack && !go.y && room>180 && gap<335) u.x=-toward;
       if (go.dodge || go.jump) u.plan=Math.min(7,u.plan);
       return go;
     }
   }
 
-  Arena.bounds=DEAD;
-  Arena.decks=decks;
+  Arena.bounds=classic.bounds;
+  Arena.decks=classic.decks;
   globalThis.Arena=Arena;
 })();

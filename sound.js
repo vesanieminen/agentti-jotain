@@ -127,9 +127,9 @@
     reflect:'parry', recover:'boost', pickup:'ready'};
   const names = new Set(('move confirm back pause resume ready count go win ' +
     'jump double land dodge perfect slash spin slam hook boost smoke combo ' +
-    'shoot shot2 reload hit heavy launch parry sign ko respawn').split(' '));
+    'shoot shot2 reload hit heavy launch parry sign ko respawn warning overtime burn').split(' '));
   const stable = new Set('move confirm back pause resume ready count go win respawn'.split(' '));
-  const accents = {ko: .46, win: .62, launch: .18, go: .23, perfect: .17, parry: .095};
+  const accents = {ko: .46, win: .62, launch: .18, go: .23, perfect: .17, parry: .095, overtime: .6};
 
   function sound(name) {
     if (cache.has(name)) return cache.get(name);
@@ -339,6 +339,25 @@
         chip(0,186,.17,263,865,1,3);
         ring(1,186,.165,746);
         ring(47,275,.17,1120);
+        break;
+      case 'warning':
+        chip(0,106,.17,756,768,1,2);
+        chip(118,102,.14,756,768,1,2);
+        break;
+      case 'overtime':
+        // A short warning siren, then the low rumble of the first surge.
+        chip(0,370,.24,310,625,27,1.8);
+        chip(234,440,.17,320,687,33,1.9);
+        air(0,950,.62,92,415,230,3);
+        thump(288,.56,525);
+        air(307,604,.38,1680,380,15,4);
+        break;
+      case 'burn':
+        thump(0,.71,235);
+        air(0,524,.78,870,4100,16,5.4);
+        air(24,287,.57,258,1090,13,4);
+        chip(13,183,.22,167,795,3,3);
+        for(let i=0;i<6;i++)air(30+i*39,24,.29,2070+i*94,606,1,3);
         break;
       case 'ko':
         impact(.96);

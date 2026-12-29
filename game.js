@@ -9,6 +9,8 @@
   const lobby={mode:0,stocks:3,seconds:180,difficulty:1,players:[{kind:'artio',cpu:false},{kind:'agent',cpu:false}]};
   try{Object.assign(prefs,JSON.parse(localStorage.getItem('vaista.config.v1')||'{}'))}catch{}
   const say=(en,fi)=>prefs.lang==='fi'?fi:en;
+  const arena=()=>Stages.find(s=>s.id===prefs.stage)||Stages[0];
+  const limit=()=>pick('time',lobby.seconds<60?lobby.seconds+' s':lobby.seconds/60+' min',say('Time','Aika'));
   const showTouch=()=>prefs.touch==='auto'?isTouch:prefs.touch==='on';
   const save=()=>{
     try{localStorage.setItem('vaista.config.v1',JSON.stringify(prefs))}catch{}
@@ -16,6 +18,7 @@
     document.documentElement.lang=prefs.lang;
   };
   const path={
+    flame:'M12 1C13 7 6 8 6 13L4 10Q-1 22 12 23C23 23 24 11 17 6L16 11Q16 5 12 1ZM12 13Q19 21 12 21Q6 21 12 13Z',
     volume:'M2 9h4l6-5v16l-6-5H2zm12-2a6 6 0 0 1 0 10v-3a3 3 0 0 0 0-4zm3-4a10 10 0 0 1 0 18v-3a7 7 0 0 0 0-12z',
     mute:'M2 9h4l6-5v16l-6-5H2zm12 0 2-2 2.5 3 2.5-3 2 2-3 3 3 3-2 2-2.5-3-2.5 3-2-2 3-3z',
     settings:'M9 2h6l.6 3.1 2.2 1.3 3.1-1 2.5 4.5-2.5 2v2.2l2.2 2-2.8 4.2-3-1.1-2 1.2L15 23H9l-.6-2.7-2.2-1.2-3 1L.8 16l2.2-2v-2.3L.6 9.5l2.6-4.1 3.1 1L8.4 5ZM8 12.5a4 4 0 1 0 8 0 4 4 0 1 0-8 0',
@@ -68,11 +71,28 @@
       sq('install',say('Install game','Asenna peli')):'';
     return logo+'<div class="mainrow">'+
       major('quick',say('Quick fight','Pikapeli'),'quick')+
-      major('local',say('Local play','Lähipeli'),'friends',true)+'</div>'+
+      major('local',say('Local play','Lähipeli'),'friends',true)+arenaButton()+'</div>'+
       button('help',say('How to play','Peliohjeet'),'helpBtn smallBtn','help')+
       turn+'<div class="topbar">'+install+sq('mute',prefs.mute?say('Sound on','Äänet päälle'):say('Mute','Mykistä'),prefs.mute?'mute':'volume')+
       sq('settings',say('Settings','Asetukset'))+
       (Platform.canExpand()&&(!Platform.installed||full)?sq('full',full?say('Exit fullscreen','Poistu koko näytöstä'):say('Fullscreen','Koko näyttö'),full?'exit':'fullscreen'):'')+'</div>';
+  }
+  function arenaButton(){
+    return '<button class="arenaBtn" data-do="arenas"><img alt="" data-scene="'+arena().id+'">'+
+      '<span><small>'+say('Arena','Kenttä')+'</small>'+arena().name+'</span>'+svg('next')+'</button>';
+  }
+  function arenas(){
+    const cards=Stages.map((s,i)=>{
+      const {l,r}=s.decks[0];
+      const map=s.decks.map(d=>'<rect x="'+(d.l-l)*180/(r-l)+'" y="'+(58+d.y*.106)+
+        '" width="'+(d.r-d.l)*180/(r-l)+'" height="'+(d.y?4:6)+'"/>').join('');
+      return '<button class="arenaCard" data-do="stage'+i+'" aria-pressed="'+(s===arena())+'">'+
+        '<img alt="" data-scene="'+s.id+'"><span>'+s.name+'</span>'+
+        '<svg aria-hidden="true" viewBox="-4 0 188 68">'+map+'</svg></button>';
+    }).join('');
+    return layer(head(say('Choose arena','Valitse kenttä'))+
+      '<div class="arenaGrid">'+cards+'</div><div class="arenaRules">'+limit()+
+      '<span>'+svg('flame')+say('Lava rises when time runs out.','Laava nousee ajan päätyttyä.')+'</span></div>');
   }
   const modeName=()=>[say('Free-for-all','Kaikki vastaan kaikki'),say('Teams','Joukkueet'),say('Co-op','Yhteispeli')][lobby.mode];
   const cpuName=()=>[say('Easy','Helppo'),say('Normal','Normaali'),say('Hard','Vaikea')][lobby.difficulty];
@@ -88,11 +108,11 @@
     return label;
   }
   function choose(){
-    const {players,mode,seconds,stocks}=lobby;
+    const {players,mode,stocks}=lobby;
     let content=head(say('Local play','Lähipeli'),true)+'<div class="rulebar">'+
       pick('mode',modeName(),say('Mode','Pelimuoto'))+
       pick('stocks',stocks,say('Lives','Henget'))+
-      pick('time',seconds/60+' min',say('Time','Aika'))+
+      limit()+
       pick('difficulty',cpuName(),'CPU')+'</div><div class="roster">';
     for(let i=0;i<4;i++){
       const p=players[i];
@@ -121,13 +141,14 @@
     content+='</div><div class="subline">'+desc+(note?'<br>'+note:'')+'</div><div class="bottomrow">'+
       (Controls.padCount()&&humanCount(players)>1?pick('pad','P'+(padStart(humanCount(players))+1),padText):
         button('defaults',say('Reset','Palauta'),'smallBtn'))+
-      major('fight',say('Fight!','Aloita!'),'play')+'</div>';
+      arenaButton()+major('fight',say('Fight!','Aloita!'),'play')+'</div>';
     return layer(content);
   }
   function help(){
     const tag=say('How to play','Peliohjeet');
     return layer(head(tag)+'<div class="help"><div class="guide"><h3>'+svg('quick')+say('Knock them out','Pudota vastustajasi')+'</h3>'+
-      '<p>'+say('Hits raise damage %. The higher it gets, the farther you fly. Knock rivals past the edge to take a life. Most lives wins, then lowest damage.','Osumat kasvattavat vahinkoprosenttia. Mitä suurempi luku, sitä kauemmas lennät. Pudota vastustajat kentältä. Eniten henkiä tai tasatilanteessa pienin vahinko voittaa.')+'</p>'+
+      '<p>'+say('Hits raise damage %. The higher it gets, the farther you fly. Knock rivals out of the arena to take a life. Last fighter or team standing wins.','Osumat kasvattavat vahinkoprosenttia. Mitä suurempi luku, sitä kauemmas lennät. Pudota vastustajat kentältä. Viimeinen jäljelle jäänyt taistelija tai joukkue voittaa.')+'</p>'+
+      '<p>'+say('<strong>Overtime.</strong> When time runs out, lava rises. Climb to safety! Each burn adds 18% damage and launches you higher.','<strong>Jatkoaika.</strong> Ajan päätyttyä laava nousee. Kiipeä turvaan! Jokainen osuma laavaan lisää vahinkoa 18 % ja lennättää sinut korkeammalle.')+'</p>'+
       '<p>'+say('<strong>Jump twice.</strong> Tap for a short hop. Down drops through a platform. Dodge just before a hit to slow time. Strike the arrow sign to reverse its direction.','<strong>Hyppää kahdesti.</strong> Napauta hypätäksesi matalalle. Alas pudottaa tason läpi. Viime hetken väistö hidastaa aikaa. Iske nuolikylttiä kääntääksesi sen.')+'</p>'+
       '<div class="bindings">'+['','P1','P2','P3','P4',
         say('Move','Liiku'),'W A S D','← ↑ ↓ →','1 2 3 4','Num 4 8 5 6',
@@ -199,7 +220,10 @@
       $('#buttons').innerHTML=['jump','attack','special','dodge'].map((name,i)=>
         '<div class="touchKey" data-action="'+name+'">'+svg(name)+say(name,['hyppy','isku','erikois','väistö'][i])+'</div>').join('');
     }else{
-      ui.innerHTML=({title,local:choose,help,settings,install,pause,end})[phase]();
+      ui.innerHTML=({title,local:choose,arenas,help,settings,install,pause,end})[phase]();
+      for(const img of ui.querySelectorAll('[data-scene]')){
+        img.src=assetURL(Stages.find(s=>s.id===img.dataset.scene).art);
+      }
       const section=ui.querySelector('.screen');
       if(section)section.scrollTop=keep;
       if(wasFocused)focusUI(ui.querySelector('[data-do="'+wasFocused+'"]'));
@@ -214,7 +238,7 @@
     if(phase==='loading'||active)return;
     const list=[...ui.querySelectorAll('button,input')];
     const current=focused||list.find(b=>b===document.activeElement);
-    const main=list.find(b=>b.classList.contains('major'))||list.find(b=>b.tagName==='INPUT')||list[0];
+    const main=list.find(b=>b.getAttribute('aria-pressed')==='true'||b.classList.contains('major'))||list.find(b=>b.tagName==='INPUT')||list[0];
     if(!main)return;
     if(key==='ok'){
       const chosen=current||main;
@@ -274,14 +298,14 @@
         players.push({id:players.length,kind,cpu:true,team:1,stocks:Math.max(1,Math.ceil(stocks*size/2))});
       }
     }
-    match({players,mode,stocks,difficulty:lobby.difficulty,seconds:quick?180:lobby.seconds});
+    match({players,mode,stocks,difficulty:lobby.difficulty,stage:arena().id,seconds:lobby.seconds});
   }
   let installFrom;
   function back(){
     if(phase==='match'&&!outro){SFX.play('pause');setPhase('pause')}
     else if(phase==='pause'){SFX.play('resume');setPhase('match')}
     else if(phase==='install'){SFX.play('back');setPhase(installFrom)}
-    else if(phase==='help'||phase==='settings'){SFX.play('back');setPhase(parent)}
+    else if(phase==='help'||phase==='settings'||phase==='arenas'){SFX.play('back');setPhase(parent)}
     else if(phase==='local'||phase==='end'){SFX.play('back');setPhase('title')}
   }
   function cycle(value,list){return list[(list.indexOf(value)+1)%list.length]}
@@ -293,7 +317,11 @@
     if(cmd==='quick')return start(true);
     if(cmd==='fight')return start(false);
     if(cmd==='restart')return match(config);
-    if(cmd==='help'||cmd==='settings'){parent=phase;return setPhase(cmd)}
+    if(cmd==='help'||cmd==='settings'||cmd==='arenas'){parent=phase;return setPhase(cmd)}
+    if(cmd.startsWith('stage')){
+      prefs.stage=Stages[i].id;save();View.reset();
+      return setPhase(parent);
+    }
     if(cmd==='title'||cmd==='local')return setPhase(cmd);
     if(cmd==='full')return Platform.toggleFullscreen();
     if(cmd==='rotate')return Platform.landscape();
@@ -303,7 +331,7 @@
     if(cmd.startsWith('remove'))ps.splice(i,1);
     if(cmd.startsWith('source'))ps[i].cpu=!ps[i].cpu;
     switch(cmd){
-      case 'defaults':Object.assign(lobby,{mode:0,stocks:3,seconds:180,difficulty:1,players:[{kind:'artio',cpu:false},{kind:'agent',cpu:false}]});prefs.pad=0;break;
+      case 'defaults':Object.assign(lobby,{mode:0,stocks:3,seconds:180,difficulty:1,players:[{kind:'artio',cpu:false},{kind:'agent',cpu:false}]});prefs.pad=0;prefs.stage=Stages[0].id;break;
       case 'mode':
         lobby.mode=(lobby.mode+1)%3;
         if(lobby.mode===2){lobby.players=ps.filter(p=>!p.cpu)}
@@ -311,7 +339,7 @@
         if(lobby.mode===1&&ps.length===2){add(true);add(true)}
         break;
       case 'stocks':lobby.stocks=cycle(lobby.stocks,[1,2,3,4,5]);break;
-      case 'time':lobby.seconds=cycle(lobby.seconds,[120,180,300]);break;
+      case 'time':lobby.seconds=cycle(lobby.seconds,[30,60,120,180,300]);break;
       case 'difficulty':lobby.difficulty=(lobby.difficulty+1)%3;break;
       case 'add':add(false);break;
       case 'addcpu':add(true);break;
@@ -374,7 +402,9 @@
       if(++outro>60){SFX.play('win');setPhase('end')}
       return;
     }
+    const previous=game.time;
     game.step(Controls.read(game.players));View.tick(game);
+    if(previous!==game.time&&game.time>0&&game.time<=180&&game.time%60===0)SFX.play('warning');
     if(game.done)outro=1;
   }
   let lastCount=0,painted=-1;
@@ -392,7 +422,7 @@
     lag+=delta;
     while(lag>=1000/60){lag-=1000/60;step()}
     if(active||phase==='title'||painted!==phase||!game&&t%3===0){
-      View.draw(game,{t,touch:showTouch(),still:prefs.still,shakeOn:prefs.shake,teamMode:!!config?.mode,intro,outro,ended:active&&outro,lang:prefs.lang});
+      View.draw(game,{t,stage:arena(),touch:showTouch(),still:prefs.still,shakeOn:prefs.shake,teamMode:!!config?.mode,intro,outro,ended:active&&outro,lang:prefs.lang});
       painted=phase;
     }
     if(phase==='local'||phase==='end'){

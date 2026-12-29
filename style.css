@@ -278,9 +278,60 @@ h1{font-size:clamp(31px,6.6cqh,76px);letter-spacing:.01em;text-shadow:.05em .07e
   #touch{--b:clamp(44px,16.3cqh,51px)}
 }
 @container arena (max-width:700px) and (orientation:landscape){
+  .rulebar .pick{font-size:clamp(12px,2.1cqw,14px)}
   #ui:has(.topbar>:nth-child(4)) .brand{max-width:max(38cqw,100cqw - 2 * var(--right) - 330px)}
   .helpBtn span{display:none}
   .slot .hbox{flex-wrap:nowrap}
   .slot .id{padding-right:.55em}
   .slotActions .pick svg{display:none}
+}
+
+/* The stage selector is shared between Quick fight and the couch lobby. */
+.arenaBtn,.arenaCard{isolation:isolate;text-align:left;background:#101534;overflow:hidden;border:2px solid #879dd2;
+  text-shadow:1px 2px 2px #08061f,0 0 7px #08061f;box-shadow:0 3px #09092266}
+.arenaBtn{font-size:clamp(17px,calc(var(--u)*2.46),44px);justify-content:space-between;align-self:stretch;
+  width:7.7em;padding:0 .45em 0 .76em;transform:skewX(-9deg)}
+.arenaBtn img,.arenaCard img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.arenaBtn img{transform:skewX(9deg) scale(1.13);object-position:55% 24%}
+.arenaBtn:after,.arenaCard:after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,#050c28ec,#08092994 53%,#12143655);z-index:-1}
+.arenaBtn small{display:block;color:#9ce8ff;font:.47em Body;text-transform:uppercase;letter-spacing:.11em}
+.arenaBtn span,.arenaBtn svg{transform:skewX(9deg)}
+.arenaBtn svg{width:.68em;color:var(--ice)}
+.arenaBtn:hover,.arenaBtn.pad-focus{border-color:white;filter:brightness(1.24)}
+.bottomrow .arenaBtn{font-size:clamp(17px,3.8cqh,32px);width:8em}
+.arenaGrid{width:min(100%,1080px,139cqh);height:min(69cqh,52cqw,560px);margin:auto 0;
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:1fr 1fr;gap:clamp(7px,1.9cqmin,20px)}
+.arenaCard{justify-content:space-between;align-items:end;padding:.48em .58em;line-height:1.04;
+  font-size:clamp(21px,min(3.55cqw,5.75cqh),49px);border:clamp(2px,.46cqmin,4px) solid #566498}
+.arenaCard:after{background:linear-gradient(0deg,#060921f7 0%,#0a0a2877 32%,#0a0a2800 63%)}
+.arenaCard img{object-position:center 25%}
+.arenaCard svg{width:29%;height:auto;color:#fff4d8;filter:drop-shadow(1px 2px 1px #0f112e)}
+.arenaCard[aria-pressed=true]{border-color:#ff9e25}
+.arenaCard[aria-pressed=true]:before{content:'';position:absolute;right:0;top:0;width:1em;height:1em;
+  background:#ff9e25;clip-path:polygon(0 0,100% 0,100% 100%)}
+.arenaCard:hover,.arenaCard.pad-focus{border-color:var(--ice);filter:brightness(1.13)}
+.arenaRules,.arenaRules span{display:flex;align-items:center;justify-content:center;gap:.45em}
+.arenaRules{gap:1.15em;margin-top:1.8cqh;margin-bottom:1cqh;font-size:clamp(13px,2.4cqh,22px)}
+.arenaRules span>svg{color:#ff8926;font-size:1.45em}
+@container arena (max-aspect-ratio:1/1){
+  .mainrow .arenaBtn{height:2.55em;width:9.75em;font-size:min(5.8cqw,3.08cqh);align-self:center}
+  .rulebar:lang(fi){grid-template-columns:1.28fr 1fr}
+  .rulebar:lang(fi) .pick{font-size:min(4.05cqw,2.5cqh);gap:.32em;padding:0 .54em}
+  .rulebar:lang(fi) [data-do=mode] span{display:none}
+  .bottomrow .arenaBtn{font-size:min(4.5cqw,2.5cqh);width:7.4em}
+  .bottomrow{gap:4px}
+  .bottomrow .major{min-width:5.7em}
+  .arenaGrid{width:min(100%,74cqh);height:74cqh;grid-template-columns:1fr;grid-template-rows:repeat(4,1fr);gap:1.35cqh}
+  .arenaCard{font-size:min(8.5cqw,4.35cqh);padding:.38em .52em}
+  .arenaRules{font-size:clamp(12px,3.45cqw,20px);gap:.68em}
+  .arenaRules .pick{font-size:1em}
+  .arenaRules span{white-space:normal}
+}
+@container arena (orientation:landscape) and (max-height:520px){
+  .mainrow .arenaBtn{font-size:max(15px,5.3cqh)}
+  .bottomrow .arenaBtn{font-size:max(15px,4.55cqh)}
+  .arenaGrid{height:65cqh;width:min(100%,164cqh)}
+  .arenaRules{margin:1cqh 0 0}
+  .arenaRules .pick{min-height:1.85em}
+  .arenaCard{padding:.34em .5em}
 }

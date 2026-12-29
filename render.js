@@ -1,4 +1,4 @@
-/* Pasila. The renderer never advances the simulation. All world locations
+/* Helsinki. The renderer never advances the simulation. All world locations
    use the middle of the bridge as their origin, with positive y down. */
 (() => {
   'use strict';
@@ -8,9 +8,12 @@
   const colors=['#ff8214','#21c2ff','#54f6a4','#ff64b5','#ffe063','#b49aff'];
   const names={artio:'K. ARTIO',agent:'AGENTTI JOTAIN'};
   const white='#fff8e4',dark='#0a0a23';
-  let sky,bridge,W,H,portrait,cam,safe,dpr,frame=0,shake=0,flare=0,zoom=0,particles=[],ghosts=[],bursts=[],pulses=[];
+  let bridge,W,H,portrait,cam,safe,dpr,frame=0,shake=0,flare=0,zoom=0,particles=[],ghosts=[],bursts=[],pulses=[];
+  const skies={};
+  const demos=Stages.map(s=>({stage:{...s,decks:s.decks.filter(d=>d.y>=-165)},signDir:1}));
   async function load(){
-    [sky,bridge]=await Promise.all([loadImage('assets/pasila.png'),loadImage('assets/bridge.png'),Fighters.load()]);
+    [bridge]=await Promise.all([loadImage('assets/bridge.png'),Fighters.load(),
+      ...Stages.map(async s=>{skies[s.id]=await loadImage(s.art)})]);
     resize();
   }
   function resize(){
@@ -52,49 +55,105 @@
   function glow(x,y,r,alpha=1){
     c.save();c.globalAlpha*=alpha;c.globalCompositeOperation='lighter';c.drawImage(light,x-r,y-r,2*r,2*r);c.restore();
   }
-  function follow(game,title,touch,layout){
-    const live=game?.players.filter(p=>p.stocks && !p.respawn)||[];
-    const wide=touch&&!portrait;
-    const available=wide?W-2*max(safe.left,safe.right):W;
-    const unit=min(available/900,H/(wide&&!title?565:504));
-    let x=0,y=-69,scale=unit,base=H*(portrait?(title?.54:.423):title?.641:touch?.59:.621);
-    let ceiling=0,above=0;
-    if(!title && live.length){
-      const xs=live.map(p=>p.x),ys=live.map(p=>p.y);
-      const left=min(...xs,-218),right=max(...xs,218),top=min(...ys,-145),bottom=max(...ys,0);
-      x=(left+right)*.5;
-      above=wide?min(...ys,-128)-134:top-126;
-      const below=bottom+(portrait?90:touch?185:114);
-      const midpoint=(above+below)/2;
-      ceiling=wide?layout.bottom+3*dpr:H*(portrait?.13:.09);
-      const floor=wide?H*.79-safe.bottom:H*(portrait?.69:.86);
-      const fitY=wide?(floor-ceiling)/(bottom-above):(portrait?min(H*.64,W*.89):H*.915)/(below-above);
-      scale=min(unit*1.065,available/(right-left+192),fitY);
-      const yMax=floor-bottom*scale;
-      const yMin=ceiling-above*scale;
-      base=wide||yMax>=yMin?clamp(base,yMin,yMax):H*(portrait?.39:.49)-midpoint*scale;
-      y=midpoint;
+  // Follow the live group, wherever it is on the map. A small dead zone on
+  // the ground keeps short hops and direction changes from moving the shot.
+  function follow(game,touch,layout,intro,still){
+    const wide=touch&&!portrait,span=W-2*max(safe.left,safe.right);
+    const unit=min(span/900,H/(wide&&game?565:504));
+    if(!game)return {x:0,y:-69,scale:unit,base:H*(portrait?.54:.641)};
+    const live=game.players.filter(p=>p.stocks&&!p.respawn);
+    if(!live.length&&cam)return cam;
+    const xs=live.map(p=>p.x),ys=live.map(p=>p.y);
+    const left=live.length?min(...xs):0,right=live.length?max(...xs):0;
+    const head=(live.length?min(...ys):0)-137,feet=live.length?max(...ys):0;
+    const ceiling=layout.top?layout.bottom+5*dpr:safe.top+H*.09;
+    const floor=portrait?H*.675:wide?H*.80-safe.bottom:H-layout.margin-63*layout.hu-safe.bottom;
+    const height=floor-ceiling;
+    const padX=108;
+    const expanding=min(unit*1.065,span/(right-left+2*padX),height/(feet+24-head));
+    let scale=expanding;
+    const midX=(left+right)*.5;
+    let x=clamp(midX,game.stage.bounds.left+110,game.stage.bounds.right-110);
+    if(abs(midX)<76)x*=clamp((abs(midX)-28)/48,0,1);
+    const rest=H*(portrait?.43:wide?.61:.646);
+    // Keep the next landing visible as the fight climbs. Once lava covers
+    // the bridge the lava surface becomes the lowest possible landing.
+    const bottom=min(game.lavaY,0,feet+110);
+    const aim=clamp(bottom,feet-60,feet+65);
+    let base=clamp(rest-aim*scale,ceiling-head*scale,floor-feet*scale);
+    // Open on a wide establishing shot. Finish the push-in before controls
+    // unlock, so a player can read the entire layout before the first hit.
+    if(intro>30&&!still&&game.stage.id!=='pasila'){
+      const f=clamp((intro-30)/70,0,1),k=f*f*(3-2*f);
+      const overview=min(scale,span/(game.stage.decks[0].r*2+166));
+      scale=mix(scale,overview,k);
+      x=mix(x,0,k);
+      base=mix(base,portrait?H*.50:floor-30*overview,k);
     }
+    const y=(H*.5-base)/scale;
     if(!cam)cam={x,y,scale,base};
-    const speed=scale<cam.scale?.22:.06;
-    cam.x=mix(cam.x,x,.13);cam.y=mix(cam.y,y,.08);cam.base=mix(cam.base,base,.135);
-    cam.scale=mix(cam.scale,scale,speed);
-    if(wide&&live.length){
-      // A fast launch can outrun the camera easing. Keep the highest fighter
-      // clear of the HUD while zooming out, even for four-player co-op.
-      cam.scale=min(cam.scale,scale*1.07);
-      cam.base=max(cam.base,ceiling-above*cam.scale);
-    }
+    cam.scale=min(mix(cam.scale,scale,scale<cam.scale?.24:.088),expanding*1.025);
+    // Clamp the smoothed camera as well as its target. A launcher or a
+    // respawn can move much faster than the regular tracking speed.
+    const half=span/(2*cam.scale)-69;
+    cam.x=clamp(mix(cam.x,x,.128),right-half,left+half);
+    cam.y=mix(cam.y,y,.115);
+    cam.base=clamp(H*.5-cam.y*cam.scale,ceiling-head*cam.scale,floor-feet*cam.scale);
+    cam.y=(H*.5-cam.base)/cam.scale;
     return cam;
+  }
+  function landscape(id,x,y,t,title,still){
+    const img=skies[id],ratio=img.width/img.height;
+    const sw=max(W*1.16,min(H*(portrait?1.32:1.9),W*1.98)),sh=sw/ratio;
+    const sx=(W-sw)/2-clamp(x/1000,-1,1)*(sw-W)*.47;
+    const rise=clamp((-y-60)/660,0,1);
+    const sy=portrait?H*(title?.302:.19)+rise*sh*.055:clamp(-sh*(.035-.035*rise),min(0,H-sh),0);
+    const bg=id==='linna'?'#261c48':id==='maki'?'#101435':'#081733';
+    rect(0,0,W,H,bg);
+    c.imageSmoothingEnabled=true;
+    c.drawImage(img,round(sx),round(sy),round(sw),round(sh));
+    c.imageSmoothingEnabled=false;
+    // Soft haze pushes the skyline behind playable silhouettes.
+    rect(0,0,W,H,id==='linna'?'#1a0f3150':'#080f3034');
+    if(sy>0)gradient(sy-1,sh*.20,bg,bg+'00');
+    if(sy+sh<H+5)gradient(sy+sh*.79,sh*.22,bg+'00',bg);
+    if(title){
+      gradient(0,H*.32,'#05072770','#080a2900');
+      gradient(H*.732,H*.273,'#07072800','#060620d9');
+    }
+    if(still)return;
+    const px=max(1,round(sw/740));
+    if(id==='satama'){
+      // Two speeds of windblown snow in front of the harbour.
+      for(let i=0;i<145;i++){
+        const [rx,ry,z]=drops[i],speed=1.1+z*.96;
+        const dx=(rx*W+t*speed*px*.4+sin(.029*t+i)*px*4)%W;
+        const dy=(ry*H+t*speed*px*.47)%H;
+        rect(dx,dy,px,px,z>.65?'#e4faffb8':'#d3efff68');
+      }
+    }else if(id==='maki'){
+      for(let j=0;j<20;j++){
+        const a=j*PI*.1;
+        glow(sx+sw*(.685+.077*cos(a)),sy+sh*(.242+.137*sin(a)),sw*.013,.53+.4*sin(j*.94-t*.08));
+      }
+    }else{
+      for(let i=0;i<38;i++){
+        const [rx,ry,z]=drops[i],life=(t+z*90)%90;
+        if(life>28)continue;
+        c.globalAlpha=sin(life*PI/28)*.88;
+        rect(sx+sw*rx,sy+sh*(.5+ry*.34),px*(1+life*.25),px,'#ffecac');
+      }
+      c.globalAlpha=1;
+    }
   }
   function scenery(x,y,t,title,still){
     // Background subtly lags behind the action, keeping the skyline stable.
     const sw=max(W*1.048,min(H*(portrait?1.13:1.75),W*1.98)),sh=sw*941/1672;
-    const sx=(W-sw)/2-x*.075*sw/1000;
+    const sx=clamp((W-sw)/2-x*.075*sw/1000,W-sw,0);
     const sy=H*(portrait?(title?.305:.18):-.015)-(y+69)*.025*sh/500;
     rect(0,0,W,H,'#0c1335');
     c.imageSmoothingEnabled=true;
-    c.drawImage(sky,round(sx),round(sy),round(sw),round(sh));
+    c.drawImage(skies.pasila,round(sx),round(sy),round(sw),round(sh));
     c.imageSmoothingEnabled=false;
     if(sy>0)gradient(sy-1,sh*.16,'#0c1335','#0c133500');
     if(sy+sh<H+5) gradient(sy+sh*.79,sh*.214,'#0c133500','#0c1335');
@@ -233,11 +292,19 @@
     let sound=type;
     switch(type){
       case 'ko': {
-        const posX=clamp(x,-500,500),posY=clamp(y,-350,200);
-        bursts.push({x:posX,y:posY,angle:Math.atan2(y+42,x),color,ko:true,left:32});
+        const b=game.stage.bounds;
+        const posX=clamp(x,b.left+110,b.right-110),posY=clamp(y,b.top+138,b.bottom-125);
+        bursts.push({x:posX,y:posY,angle:Math.atan2(y-posY,x-posX),color,ko:true,left:32});
         scatter(posX,posY,85,[color,white,white,color],18,.12,0,47);
         shake=14;flare=.25;zoom=.046;break;
       }
+      case 'overtime':shake=5;break;
+      case 'burn':
+        shake=max(shake,7);zoom=.026;flare=.09;
+        pulses[id]=13;
+        scatter(x,y-8,43,['#ff360b','#ffea58','#ff9025','#fff5a2'],11,.28,e.vx*.12,32);
+        bursts.push({x,y:y-12,left:12,color:'#ff5d10',angle:.16,radius:54});
+        break;
       case 'hit':
         sound=power>.78?'launch':power>.45?'heavy':'hit';
         shake=max(shake,2+power*7);zoom=.024*power;
@@ -261,7 +328,8 @@
         bursts.push({x,y,left:12,color:type==='perfect'?colors[1]:'#ffd33f',angle:-.16,radius:45});
         shake=4;break;
     }
-    SFX.play(e.second?'shot2':sound,clamp(x/580,-1,1),type==='land'?.4+.6*power:1);
+    const pan=type==='overtime'||!cam?0:clamp((x-cam.x)*cam.scale*2/W,-1,1);
+    SFX.play(e.second?'shot2':sound,pan,type==='land'?.4+.6*power:1);
   }
   function tick(game,tail=false){
     frame++;
@@ -318,14 +386,16 @@
       }
     }
   }
-  function nameTag(p,game,t,teamMode){
+  function nameTag(p,teamMode,u){
     const tag=p.label;
     const col=teamMode?colors[p.team===0?0:1]:colors[p.id];
-    const y=round(p.y)-(p.kind==='artio'?109:98);
-    const x=round(p.x),width=tag.length>3?23:15;
+    const scale=clamp(.68*dpr/u,1,3.8);
+    c.save();c.translate(round(p.x),round(p.y)-(p.kind==='artio'?109:98));c.scale(scale,scale);
+    const x=0,y=0,width=tag.length>3?23:15;
     path([x-width,y-20,x+width+4,y-20,x+width,y-5,x+4,y-5,x,y,x-5,y-5,x-width-3,y-5],col);
     text(tag,x,y-12,13,dark,'Torque');
     if(p.gun>0)rect(x-width,y-4,(1-p.gun/36)*2*width,2,white);
+    c.restore();
   }
   function hudLayout(n,touch){
     const compact=n>2||portrait,top=touch||portrait;
@@ -338,10 +408,10 @@
     const safeTop=top?max(.022*H,9*u)+safe.top:0;
     const line=portrait?max(52*u,42*dpr):0;
     const lowTimer=touch&&!portrait&&n>2;
-    const bottom=safeTop+line+60*hu;
+    const bottom=safeTop+line+60*hu+(n>cols?68*hu:0);
     return {u,top,cols,margin,left,span,hudWidth,hu,safeTop,line,lowTimer,bottom};
   }
-  function hud(game,t,layout,teamMode){
+  function hud(game,t,layout,teamMode,lang){
     const roster=game.players,n=roster.length;
     const {u,top,cols,margin,left,span,hudWidth,hu,safeTop,line,lowTimer}=layout;
     for(const p of roster){
@@ -375,13 +445,16 @@
       c.restore();
     }
     const timer=Math.ceil(game.time/60),time=('0'+Math.floor(timer/60)).slice(-2)+':'+('0'+timer%60).slice(-2);
+    const lava=game.overtime>0;
     const tu=u*(portrait?1.48:1);
     const timerY=lowTimer?H-max(.017*H,safe.bottom+3*dpr)-max(34*dpr,30*tu)/2-15*tu:(safeTop||safe.top+7*tu);
     c.save();c.translate(W/2,timerY);c.scale(tu,tu);
-    path([-66,26,-48,0,63,0,66,5,50,30,-61,30],dark);
+    path([-66,26,-48,0,63,0,66,5,50,30,-61,30],lava?'#510f22':dark);
     path([-66,24,-50,0,-46,0,-63,26],colors[0]);
     path([66,6,50,30,46,30,63,4],colors[0]);
-    text(time,0,15,22,timer<=15?'#ff625e':white,'Road');
+    if(lava){
+      text(lang==='fi'?'LAAVA':'LAVA',1,15,21,'#ffdb68','Road');
+    }else text(time,0,15,22,timer<=15?'#ff625e':white,'Road');
     c.restore();
   }
   function shout(s,y,u,colour=white){
@@ -395,14 +468,18 @@
     const {touch=false,still=false,teamMode=false,shakeOn=true,intro=0,ended=0,lang='en',t}=opts;
     const title=!game;
     const layout=game&&hudLayout(game.players.length,touch);
-    const {x,y,scale,base}=follow(game,title,touch,layout);
+    const stage=game?.stage||opts.stage;
+    const {x,y,scale,base}=follow(game,touch,layout,intro,still);
     const vibration=shakeOn&&!still?shake:0;
     const u=scale*(1+(!still&&shakeOn?zoom:0));
     const dx=W/2-x*u+(random()-.5)*vibration*u,dy=base+(random()-.5)*vibration*u;
-    scenery(x,y,t,title,still);
+    if(stage.id==='pasila')scenery(x,y,t,title,still);
+    else landscape(stage.id,x,y,t,title,still);
     c.save();
     c.translate(round(dx),round(dy));c.scale(u,u);
-    drawStage(game,t,-dy/u-5);
+    if(stage.id==='pasila')drawStage(game,t,-dy/u-5);
+    else PlatformArt.draw(c,game||demos[Stages.indexOf(stage)],still?0:t,-dy/u-5);
+    if(game?.overtime)Lava.draw(c,game.lavaY,-dx/u,(W-dx)/u,(H-dy)/u,game.tick,still);
     if(title)attract(still?0:t);
     else{
       if(!still)for(const a of ghosts){
@@ -413,17 +490,17 @@
         if(p.respawn||!p.stocks)continue;
         fighter(p,game.tick);
         if(game.players.length>2||p.shield||intro>0||game.players[0].kind===game.players[1].kind)
-          nameTag(p,game,game.tick,teamMode);
+          nameTag(p,teamMode,u);
       }
       for(const s of game.shots)projectile(s.x,s.y,s.dir,s.reflected);
       effects();
     }
     c.restore();
-    if(!still)rain(t,max(W,H*.93),true);
+    if(!still&&stage.id==='pasila')rain(t,max(W,H*.93),true);
     if(game){
       if(touch)Controls.fadeNear(game.players,dx/dpr,dy/dpr,u/dpr);
       if(flare>.009&&!still&&shakeOn){c.globalAlpha=flare;rect(0,0,W,H,'white');c.globalAlpha=1}
-      hud(game,t,layout,teamMode);
+      hud(game,t,layout,teamMode,lang);
       if(intro>0){
         if(!touch&&game.players[1]?.cpu&&game.players.length===2&&!Controls.padCount()){
           c.save();
@@ -439,7 +516,13 @@
         const k=intro<=24?intro/24:((intro-24)%36)/36;
         const label=intro>24?Math.ceil((intro-24)/36):(lang==='fi'?'TAISTELE!':'FIGHT!');
         shout(label,H*(portrait?.33:.38),min(W/850,H/530)*(1+.12*k),intro>24?white:'#ff991c');
-      }else if(ended) shout(game.time<=0?(lang==='fi'?'AIKA!':'TIME!'):'KO!',H*.4,min(W/850,H/510),'#ffbc32');
+      }else if(ended)shout('KO!',H*.4,min(W/850,H/510),'#ffbc32');
+      else if(game.overtime>0&&game.overtime<112){
+        const bannerY=max(H*.215,layout.bottom+34*layout.u);
+        c.save();c.globalAlpha=min(1,(112-game.overtime)/22);
+        shout(lang==='fi'?'LAAVA NOUSEE!':'LAVA RISING!',bannerY,min(W/865,H/760)*.78,'#ffb634');
+        c.restore();
+      }
     }
   }
   function model(canvas,kind,dir,t,win=false){

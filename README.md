@@ -2,11 +2,24 @@
 
 [Play on GitHub Pages](https://vesanieminen.github.io/agentti-jotain/)
 
-A browser platform fighter set above the tracks at Pasila station. Choose **Quick fight** for K. Artio vs a CPU Agentti Jotain. **Local play** lets you change fighters by selecting their names, add people or CPUs, switch modes, and set CPU strength, lives and the time limit. Settings include English and Finnish.
+A browser platform fighter set across Helsinki. Choose **Quick fight** for K. Artio vs a CPU Agentti Jotain. **Local play** lets you change fighters by selecting their names, add people or CPUs, switch modes, and set CPU strength, lives and the time limit. Settings include English and Finnish.
 
 - **Free-for-all** supports two to four fighters.
 - **Teams** pits A against B with friendly fire disabled. Odd-numbered slots form team A.
 - **Co-op** lets one to four people fight together against two CPUs. The game scales enemy lives with party size.
+
+### Arenas and overtime
+
+Select **Arena** from the title screen or the local lobby. Use **Time** to cycle between 30 seconds and 1, 2, 3 or 5 minutes. Choosing a map sets it for both modes. The camera pans with the fighters and zooms out when they spread apart.
+
+| Arena | Terrain |
+| --- | --- |
+| Pasila | The original compact railway bridge with two suspended platforms |
+| Suomenlinna | Twin fortress towers with a lower landing between them |
+| Linnanmäki | Two climbing routes to a single high summit |
+| Vuosaari | Wide cargo docks and staggered stacks under the northern lights |
+
+When the timer reaches zero, **lava starts rising**. You keep your remaining lives and damage. You have five seconds to get off the main deck. Each burn adds 18% damage and throws you upward. Steer toward the nearest dry platform as you fall. The last fighter or team with lives remaining wins. Simultaneous final knockouts result in a draw.
 
 ### Controls
 
@@ -29,11 +42,11 @@ Open [VÄISTÄ!](https://vesanieminen.github.io/agentti-jotain/) in your browser
 - On Android, tap the download icon and choose **Install** or follow the browser instructions.
 - On iPhone or iPad, open the game in Safari and choose **Share → Add to Home Screen → Add**.
 
-Launch the installed game once while online. When Settings shows **Ready for offline play**, the arena, music and sound effects are saved. The installed game starts in landscape. Updates download in the background and take effect after you close all game windows and reopen the game.
+Launch the installed game once while online. When Settings shows **Ready for offline play**, all four arenas, music and sound effects are saved. The installed game starts in landscape. Updates download in the background and take effect after you close all game windows and reopen the game.
 
 ### Moves
 
-The higher the damage percentage, the farther a hit sends you. Launch rivals out of the arena to take a life. If time runs out, remaining lives decide the winner, then lower damage breaks ties.
+The higher the damage percentage, the farther a hit sends you. Launch rivals out of the arena to take a life.
 
 Double jump, shorten a jump by releasing early, press down through the side platforms, and dodge on the ground or in the air. Time a dodge just before contact to slow the action. Directional input influences your trajectory when launched. Strike the arrow board above the left platform to turn it. It redirects bullets and launched fighters.
 
@@ -54,7 +67,7 @@ The game uses Canvas 2D and Web Audio. There are no runtime dependencies or buil
 - `node --test tests/*.cjs` runs simulation, app manifest and offline cache tests.
 - `node tools/standalone.cjs ../vaista.html` builds an offline HTML edition with embedded art, fonts and sounds.
 
-The simulation runs at a fixed 60 Hz. `engine.js` owns combat and CPU decisions, `fighters.js` draws articulated sprites, `render.js` handles Pasila, camera, HUD and effects, `input.js` maps devices, `sound.js` handles audio, and `game.js` controls the menus and match loop.
+The simulation runs at a fixed 60 Hz. `stages.js` defines arena layouts, `engine.js` owns combat, lava and CPU decisions, and `game.js` controls menus and the match loop. `render.js` handles the camera, HUD and effects. `fighters.js`, `platform-art.js` and `lava.js` draw the sprites, stage details and animated lava. `input.js` maps devices and `sound.js` handles audio.
 
 `platform.js` manages screen orientation, fullscreen and installation. Test service workers over HTTPS or localhost. Keep the offline asset list in `sw.js` up to date. GitHub Pages uses the commit SHA as the cache version. When testing local changes, bypass the service worker or unregister it in developer tools.
 

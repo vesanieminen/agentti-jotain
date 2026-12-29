@@ -8,7 +8,7 @@ const files = [
   'index.html', 'manifest.webmanifest', 'style.css', 'platform.js',
   'stages.js', 'climb.js', 'platform-art.js', 'lava.js', 'assets/tulikoe.mp3',
   'assets/linna.webp', 'assets/maki.webp', 'assets/satama.webp',
-  'engine.js', 'solo.js', 'fighters.js', 'sound.js', 'render.js', 'input.js', 'game.js',
+  'engine.js', 'solo.js', 'replay.js', 'online.js', 'fighters.js', 'sound.js', 'render.js', 'input.js', 'game.js',
   'assets/cone.svg', 'assets/icon-192.png', 'assets/icon-512.png',
   'assets/icon-maskable.png', 'assets/apple-touch-icon.png',
   'assets/pasila.png', 'assets/bridge.png', 'assets/rain.mp3', 'assets/vaista.mp3',
@@ -35,7 +35,7 @@ self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET' || request.headers.has('Range')) return;
   const url = new URL(request.url);
-  if (request.mode === 'navigate') url.search = '';
+  if (request.mode === 'navigate') { url.search = ''; url.hash = ''; }
   const key = url.href === base ? new URL('index.html', base).href : url.href;
   // Only serve the game files, even when other projects share this origin.
   if (!urls.has(key)) return;

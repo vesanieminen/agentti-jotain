@@ -17,6 +17,12 @@ Select **Lava** on the title screen or cycle **Mode** in Local play.
 
 The gap under **Best** compares your peak with the ghost's peak at the same moment. Positive means you're ahead. Once you beat the gold line, the gold number shows how far you beat your previous record. **Ghost Off** hides the replay while new records still save. Solo records are separate from Versus and stay in this browser on this device. If storage is blocked, they last for the current page session.
 
+**Leaderboard** opens the top 50 solo climbs in each arena. Select a row's pink ghost to race that player on the same route. Choose any fighter and press **Race!** Climb higher than the flag to win. **Retry** keeps the same target. **Exit race** restores your personal ghost preference. A new personal best saves even when you lose the challenge.
+
+**Post best** lets you publish a nickname, height, fighter, duration and replay. Posting is optional. The server replays each climb before ranking it by peak height, then by shorter duration. It keeps one best per browser per arena. The trash button removes your public entry from the selected arena. This browser holds the key to manage your entries. Remove them before clearing site data if you want to take them down.
+
+**Challenge** on the results screen, solo lobby or leaderboard makes a link to your best run. Enter a nickname and use **Copy link** or the device share sheet. You can also share a leaderboard ghost with the arrow beside it. Anyone with the link can race that exact replay, even after the runner posts a better score or removes their entry. The link carries the route and inputs without uploading them. Live rankings require a connection. A cached game can still open direct challenges offline.
+
 **Versus** starts with a CPU opponent. Select **CPU** on a fighter card to give a friend that slot. The last surviving climber wins. If the last players fall on the same frame, the highest peak among them breaks the tie. Equal peaks give a draw.
 
 In both modes the lava rises from the start and keeps accelerating. You get one life. Touch the surface and you're out, even during a dodge. The flying sparks are harmless.
@@ -81,14 +87,26 @@ Kipinä has the highest top speed and takes more knockback. Her airborne dash us
 
 ### Development
 
-The game uses Canvas 2D and Web Audio. There are no runtime dependencies or build steps. Serve this directory with any static web server, e.g. `python3 -m http.server 3000`. Use a recent Node.js release for the following commands.
+The game uses Canvas 2D and Web Audio. The client runs as static files. Serve this directory with any static web server, e.g. `python3 -m http.server 3000`. Use Node.js 22.13 or newer for the following commands.
 
-- `node --test tests/*.cjs` runs combat, climbing, replay, app manifest and offline cache tests.
+- `node --test tests/*.cjs` runs combat, climbing, replay, leaderboard, app manifest and offline cache tests. The server tests use local SQLite.
 - `node tools/standalone.cjs ../vaista.html` builds an offline HTML edition with embedded art, fonts and sounds.
 
 The simulation runs at a fixed 60 Hz. `stages.js` defines arena layouts, `engine.js` owns combat and overtime, and `game.js` controls menus and the match loop. `climb.js` generates Lava routes and controls the climbing CPUs, lava speed and eliminations. `render.js` handles the camera, HUD and effects. `fighters.js`, `platform-art.js` and `lava.js` draw the sprites, stage details and animated lava. `input.js` maps devices and `sound.js` handles audio.
 
-`solo.js` records one input sample per simulation step and replays the saved tape in an independent arena. Version or migrate the saved replay format when changing movement physics or course generation.
+`solo.js` records one input sample per simulation step and replays the saved tape in an independent arena. `replay.js` packs those samples for challenge links and validates a complete run. `online.js` controls the leaderboard, opt-in uploads and sharing. Version or migrate both the replay format and the score API when changing movement physics or course generation. Keep the old simulation available for existing links.
+
+### Score service
+
+GitHub Pages hosts the game. The [Lava service](https://vaista-lava.vaadin-4025.chatgpt.site/v1/pasila) runs separately as an ESM Worker on Sites with a D1 binding named `DB`. The Pages workflow leaves this service untouched. To rebuild the Worker from this checkout, concatenate the shared simulation and API in this order.
+
+```sh
+cat stages.js climb.js engine.js solo.js replay.js server/worker.mjs > worker.mjs
+```
+
+In the service project, use this output for `worker/index.js` and copy the ordered migrations from `server/drizzle/` to `drizzle/`. Build and publish the service alongside matching game releases. The server accepts `GET /v1/{arena}`, `POST /v1/{arena}` with `{code,key}`, and `POST /v1/{arena}/remove` with `{key}`. Device keys are 16 random bytes encoded in hex. The service stores a derived ID and rejects duplicate input tapes on the same course and fighter. Validation checks physics and the finish, but cannot distinguish automated gameplay from a human climb. Nicknames are display labels and may repeat.
+
+### Offline updates
 
 `platform.js` manages screen orientation, fullscreen and installation. Test service workers over HTTPS or localhost. Keep the offline asset list in `sw.js` up to date. GitHub Pages uses the commit SHA as the cache version. When testing local changes, bypass the service worker or unregister it in developer tools.
 

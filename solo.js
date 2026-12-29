@@ -24,6 +24,7 @@
     Number.isSafeInteger(run.seed) && ['artio','agent','kipina','karhu'].includes(run.kind) &&
     typeof run.tape==='string' && /^[\x40-\xcf]+$/.test(run.tape);
   class SoloRun {
+    static unpack(code){return unpack(code)}
     static best(id){
       let run=memory.get(id);
       try{
@@ -36,13 +37,14 @@
       return run;
     }
 
-    constructor(game,showGhost=true){
+    constructor(game,showGhost=true,rival=null){
       this.id=game.stage.id;
-      this.previous=SoloRun.best(this.id);
+      this.rival=rival;
+      this.previous=rival||SoloRun.best(this.id);
       this.tape='';
       this.beatenAt=0;
       const best=this.previous;
-      if(best&&showGhost){
+      if(best&&(showGhost||rival)){
         this.replay=new Arena({players:[{kind:best.kind}],stage:this.id,mode:3,seed:best.seed});
         this.ghost=this.replay.players[0];
       }

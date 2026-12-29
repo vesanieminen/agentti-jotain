@@ -71,6 +71,8 @@ test('offline install covers the whole game and isolates other Pages projects', 
     return served;
   }
   assert.equal(await load(scope + '?from=home'), scope + 'index.html');
+  assert.equal(await load(scope + '#race=challenge'), scope + 'index.html');
+  assert.equal(load('https://vaista-lava.vaadin-4025.chatgpt.site/v1/pasila', 'cors'), undefined);
   assert.equal(await load(scope + 'assets/vaista.mp3', 'cors'), scope + 'assets/vaista.mp3');
   assert.equal(await load(scope + 'assets/tulikoe.mp3', 'cors'), scope + 'assets/tulikoe.mp3');
   assert.equal(load('https://example.org/other/'), undefined);

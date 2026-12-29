@@ -30,6 +30,11 @@
     document.documentElement.lang=prefs.lang;
   };
   const path={
+    trophy:'M5 2h14v2h4v7h-2v2h-4v2h-3v4h4v3H6v-3h4v-4H7v-2H3v-2H1V4h4zm0 5H3v3h2zm14 0v3h2V7z',
+    share:'M15 2h7v7h-7V8l-6 3v2l6 3v-1h7v7h-7v-3l-7-4H2V9h6l7-4z',
+    copy:'M3 2h13v3H6v12H3zm5 5h13v15H8zm3 3v9h7v-9z',
+    refresh:'M2 8h2V5h3V3h9v2h2l4-4v10H12l3-3V7H8v2H6v6h2v2h8v-2h2v-2h4v4h-2v2h-3v2H7v-2H4v-3H2z',
+    trash:'M9 2h6v2h6v3H3V4h6zM5 9h14v13H5zm3 2v8h2v-8zm6 0v8h2v-8z',
     ghost:'M2 23V7h2V4h3V2h10v2h3v3h2v16h-4v-3h-4v3h-4v-3H6v3zM6 9v5h4V9zm8 0v5h4V9z',
     check:'M2 13l4-4 4 4L19 3l4 4-13 14z',
     grid:'M2 2h9v9H2zm11 0h9v9h-9zM2 13h9v9H2zm11 0h9v9h-9z',
@@ -64,6 +69,14 @@
   const pick=(action,value,label='')=>'<button class="pick" data-do="'+action+'">'+(label?'<span>'+label+'</span>':'')+value+svg('next')+'</button>';
   const head=(label,help=false)=>'<div class="head">'+button('back',say('Back','Takaisin'),'smallBtn','back')+'<h1>'+label+'</h1>'+(help?button('help',say('Controls','Ohjaus'),'smallBtn','help'):'<div class="spacer"></div>')+'</div>';
   const layer=content=>'<section class="screen">'+content+'</section>';
+  let rival=null;
+  const online=LavaOnline({ui,say,button,svg,layer,setPhase,renderUI,goSolo,heightText});
+  function goSolo(stage,run){
+    if(lobby.mode!==3){setups.local=lobby;lobby=setups.lava}
+    if(!solo())lobby.rivals=lobby.players.splice(1);
+    rival=run;prefs.stage=stage.id;prefs.lavaSolo=true;prefs.soloKind=lobby.players[0].kind;
+    save();setPhase('local');
+  }
   // Original block lettering. Reuse the silhouette for the extruded outline.
   const A='M0 70V15L15 0H63V70H40V53H23V70ZM23 34H40V18H23ZM5-21H27V-6H5ZM36-21H58V-6H36Z';
   const logo='<svg class="brand" role="img" aria-label="VÄISTÄ!" viewBox="0 0 480 136">'+
@@ -152,24 +165,29 @@
     const tab=(cmd,text,active,icon)=>'<button class="raceTab" data-do="'+cmd+'" aria-pressed="'+active+'">'+svg(icon)+text+'</button>';
     return '<div class="raceTabs">'+tab('solo',say('Solo','Yksin'),single,'ghost')+
       tab('versus',say('Versus','Kisa'),!single,'friends')+'</div>'+
-      (single?'<button class="pick ghostSwitch" data-do="ghost" aria-pressed="'+on+'">'+say('Ghost','Haamu')+
+      (rival?button('leaveRace',say('Exit race','Lopeta kisa'),'smallBtn rivalExit','back'):
+        single?'<button class="pick ghostSwitch" data-do="ghost" aria-pressed="'+on+'">'+say('Ghost','Haamu')+
         '<b>'+(on?say('On','Päällä'):say('Off','Pois'))+'</b></button>':pick('difficulty',cpuName(),'CPU'));
   }
   function soloLobby(content){
     const record=SoloRun.best(arena().id);
-    const status=record?
+    const status=rival?
+      '<strong class="rivalGoal">'+svg('ghost')+rival.name+' · '+say('Beat ','Ylitä ')+heightText(rival.peak)+'</strong>'+
+      View.names[rival.kind]+' · '+(rival.tape.length/60).toFixed(1)+' s':
+      record?
       '<strong>'+svg('ghost')+say('Best','Ennätys')+' '+heightText(record.peak)+' · '+View.names[record.kind]+'</strong>'+
       (prefs.ghost===false?say('Ghost hidden','Haamu piilotettu'):say('Race your best run','Kisaa ennätystäsi vastaan')):
       say('Climb as high as you can. Your best run becomes your ghost.','Kiipeä niin korkealle kuin pystyt. Ennätyksesi tallentuu haamuksi.');
     return layer(content+fighterCards(lobby.players[0].kind)+
-      '<div class="subline soloStatus">'+status+'</div>'+
-      '<div class="bottomrow soloBottom"><span>'+controlsFor(0,1)+'</span>'+arenaButton()+
-      button('fight',say('Climb!','Kiipeä!'),'major hot','flame')+'</div>');
+      '<div class="subline soloStatus">'+status+(record&&!rival?online.buttonShare():'')+'</div>'+
+      '<div class="bottomrow soloBottom">'+online.buttonBoard()+arenaButton()+
+      (rival?button('fight',say('Race!','Kisaa!'),'major raceNow','ghost'):
+        button('fight',say('Climb!','Kiipeä!'),'major hot','flame'))+'</div>');
   }
   function choose(){
     const {players,mode,stocks}=lobby;
     const climb=mode===3;
-    let content=head(climb?lavaName():say('Local play','Lähipeli'),true)+'<div class="rulebar">'+
+    let content=head(rival?say('Ghost challenge','Haamuhaaste'):climb?lavaName():say('Local play','Lähipeli'),true)+'<div class="rulebar">'+
       pick('mode',modeName(),say('Mode','Pelimuoto'))+
       (climb?lavaControls():pick('stocks',stocks,say('Lives','Henget'))+limit()+pick('difficulty',cpuName(),'CPU'))+'</div>';
     if(solo())return soloLobby(content);
@@ -201,10 +219,13 @@
       lavaRules()
     ][mode];
     const note=showTouch()&&humanCount(players)>1?say('P1 uses touch. Connect gamepads or a keyboard for other players.','P1 pelaa kosketuksella. Muut käyttävät ohjaimia tai näppäimistöä.'):'';
+    const pad=Controls.padCount()&&humanCount(players)>1;
+    const reset=say('Reset','Palauta');
+    const setup=pad?pick('pad','P'+(padStart(humanCount(players))+1),padText):
+      climb?sq('defaults',reset,'refresh'):button('defaults',reset,'smallBtn');
     content+='</div><div class="subline">'+desc+(note?'<br>'+note:'')+'</div>'+
       (climb&&record()?'<div class="peak lobbyBest">'+svg('flame')+say('Best','Ennätys')+' '+record()+' m</div>':'')+'<div class="bottomrow">'+
-      (Controls.padCount()&&humanCount(players)>1?pick('pad','P'+(padStart(humanCount(players))+1),padText):
-        button('defaults',say('Reset','Palauta'),'smallBtn'))+
+      (climb?'<div class="lavaTools">'+setup+online.buttonBoard()+'</div>':setup)+
       arenaButton()+(climb?button('fight',say('Climb!','Kiipeä!'),'major hot','flame'):
         major('fight',say('Fight!','Aloita!'),'play'))+'</div>';
     return layer(content);
@@ -218,6 +239,8 @@
         '<strong>Laava.</strong> Pidä hyppyä pohjassa ja hyppää uudelleen ilmassa. Siniset jouset lennättävät korkealle. Pudota muut kiihtyvään laavaan. Yksi osuma pudottaa pelistä. Viimeinen elossa voittaa. Tasatilanteessa korkein hyppy ratkaisee.')+'</p>'+
       '<p>'+say('<strong>Lava · Solo.</strong> Pick a fighter and climb alone. Each arena remembers your best solo climb here. Race the blue ghost on the same route. The gold line marks your record, and the gap compares your peak with the ghost at the same time. Turn Ghost off to hide the replay and keep recording.',
         '<strong>Laava · Yksin.</strong> Valitse hahmo ja kiipeä yksin. Jokaisen kentän paras nousu tallentuu tälle laitteelle. Kisaa sinistä haamua vastaan samalla reitillä. Kultaviiva näyttää ennätyksesi. Erotus vertaa sinun ja haamun korkeimpia kohtia samalla hetkellä. Voit piilottaa haamun menettämättä tallennusta.')+'</p>'+
+      '<p>'+say('<strong>Ghost races.</strong> Open Leaderboard to post a solo best or race a pink ghost on its route. Climb past the flag to win. Challenge makes a link to your best run without posting it.',
+        '<strong>Haamukisat.</strong> Julkaise yksinpelin ennätys tulostaululla tai kisaa pinkkiä haamua vastaan sen reitillä. Voitat kiipeämällä lipun yli. Haasta-painike luo linkin ennätykseesi ilman julkaisua.')+'</p>'+
       '<p>'+say('<strong>Overtime in other modes.</strong> Lava rises when time runs out. Each burn adds 18% damage and launches you higher.','<strong>Muiden pelimuotojen jatkoaika.</strong> Ajan päätyttyä laava nousee. Jokainen osuma laavaan lisää vahinkoa 18 % ja lennättää sinut korkeammalle.')+'</p>'+
       '<p>'+say('<strong>Jump twice.</strong> Tap for a short hop. Down drops through a platform. Dodge just before a hit to slow time. Strike the arrow sign to reverse its direction.','<strong>Hyppää kahdesti.</strong> Napauta hypätäksesi matalalle. Alas pudottaa tason läpi. Viime hetken väistö hidastaa aikaa. Iske nuolikylttiä kääntääksesi sen.')+'</p>'+
       '<div class="bindings">'+['','P1','P2','P3','P4',
@@ -288,15 +311,20 @@
   }
   function soloResults(){
     const p=game.players[0],best=SoloRun.best(game.stage.id);
-    const label=game.newRecord?say('New best!','Uusi ennätys!'):say('Solo climb','Yksinpeli');
+    const goal=game.run.rival;
+    const label=goal?(p.bestHeight>goal.peak?say('Ghost beaten!','Haamu voitettu!'):
+      p.bestHeight===goal.peak?say('Tie!','Tasapeli!'):say('Ghost wins','Haamu voitti')):
+      game.newRecord?say('New best!','Uusi ennätys!'):say('Solo climb','Yksinpeli');
     const note=game.run.sessionOnly?say('Storage unavailable · Ghost saved for this session','Tallennustila ei käytössä · Haamu säilyy tämän istunnon'):
-      game.newRecord?say('Ghost saved','Haamu tallennettu'):best?say('Best','Ennätys')+' '+heightText(best.peak):say('Jump to set a record','Hyppää ja tee ennätys');
+      game.newRecord?(goal?say('New best!','Uusi ennätys!'):say('Ghost saved','Haamu tallennettu')):best?say('Best','Ennätys')+' '+heightText(best.peak):say('Jump to set a record','Hyppää ja tee ennätys');
     return layer('<div class="stack soloResults"><h3>'+arena().name+' · '+label+'</h3>'+
       '<h1>'+heightText(p.bestHeight)+'</h1>'+
+      (goal?'<b class="rivalGoal">'+svg('ghost')+goal.name+' · '+heightText(goal.peak)+'</b>':'')+
       '<div class="winners"><canvas data-kind="'+p.kind+'" data-variant="0" data-dir="1"></canvas></div>'+
       '<div class="resultNote">'+svg('ghost')+note+'<span>'+(game.tick/60).toFixed(1)+' s</span></div>'+
       '<div class="hbox">'+major('restart',say('Retry','Uudelleen'),'quick')+
-      major('local',lavaName(),'flame',true)+'</div>'+button('title',say('Main menu','Päävalikko'),'smallBtn','back')+'</div>');
+      major('local',lavaName(),'flame',true)+'</div><div class="hbox resultActions">'+
+      sq('title',say('Main menu','Päävalikko'),'back')+online.buttonBoard()+(best?online.buttonShare():'')+'</div></div>');
   }
   function raceResults(){
     const time=p=>p.fellAt??game.tick;
@@ -313,13 +341,14 @@
     const keep=ui.querySelector('.screen')?.scrollTop||0;
     const wasFocused=focused?.dataset.do;
     focused=null;
-    ui.classList.toggle('lavaSetup',phase==='local'&&lobby.mode===3);
+    ui.classList.toggle('lavaSetup',phase==='local'&&lobby.mode===3||phase==='online');
     if(phase==='match'){
       ui.innerHTML=button('pause',say('Pause','Tauko'),'pauseBtn smallBtn square'+(showTouch()?' mobile'+(game.players.length>2?' multi':''):''),'pause',true);
       $('#buttons').innerHTML=['jump','attack','special','dodge'].map((name,i)=>
         '<div class="touchKey" data-action="'+name+'">'+svg(name)+say(name,['hyppy','isku','erikois','väistö'][i])+'</div>').join('');
     }else{
-      ui.innerHTML=({title,local:choose,picker,arenas,help,settings,install,pause,end})[phase]();
+      ui.innerHTML=({title,local:choose,picker,arenas,help,settings,install,pause,end,online:online.render})[phase]();
+      if(phase==='online')online.decorate();
       for(const img of ui.querySelectorAll('[data-scene]')){
         img.src=assetURL(Stages.find(s=>s.id===img.dataset.scene).art);
       }
@@ -342,10 +371,11 @@
     if(key==='ok'){
       const chosen=current||main;
       if(chosen.tagName!=='INPUT')chosen.click();
+      else if(phase==='online')ui.querySelector('.major')?.click();
       return;
     }
     const el=current||main,right=key==='right',left=key==='left';
-    if(el.tagName==='INPUT'&&(right||left)){
+    if(el.type==='range'&&(right||left)){
       el.value=Number(el.value)+(right?5:-5);el.dispatchEvent(new Event('input',{bubbles:true}));return;
     }
     const pos=a=>{
@@ -364,6 +394,7 @@
     focusUI(hit||el);SFX.play('move');
   }
   function setPhase(name,newMatch=false){
+    if(name==='title')rival=null;
     if(name==='title'||name==='local'){
       if(game?.lavaMode)SFX.climb(false);
       game=null;outro=intro=0;t=0;View.reset();
@@ -374,14 +405,15 @@
     SFX.mode(name==='match'?'match':name==='end'?'end':game?'pause':'menu');
     ui.innerHTML='';renderUI();
     last=performance.now();lag=0;
+    if(name==='title')online.incoming();
   }
   function match(opts){
     config=opts;
     const single=opts.mode===3&&opts.players.length===1;
     // Pin solo retries to the recorded route. Versus still rolls a new one.
-    const seed=single?SoloRun.best(opts.stage)?.seed:undefined;
+    const seed=single?(opts.rival?.seed??SoloRun.best(opts.stage)?.seed):undefined;
     game=new Arena({...opts,seed});
-    if(game.solo)game.run=new SoloRun(game,prefs.ghost!==false);
+    if(game.solo)game.run=new SoloRun(game,prefs.ghost!==false,opts.rival);
     if(game.lavaMode)SFX.climb(true);
     game.players.forEach(p=>{
       p.startStocks=p.stocks;
@@ -403,10 +435,11 @@
         players.push({id:players.length,kind,cpu:true,team:1,stocks:Math.max(1,Math.ceil(stocks*size/2))});
       }
     }
-    match({players,mode,stocks,difficulty:lobby.difficulty,stage:arena().id,seconds:lobby.seconds});
+    match({players,mode,stocks,difficulty:lobby.difficulty,stage:arena().id,seconds:lobby.seconds,rival:!quick&&solo()?rival:null});
   }
   let installFrom;
   function back(){
+    if(phase==='online'){SFX.play('back');return online.back()}
     if(phase==='match'&&!outro){SFX.play('pause');setPhase('pause')}
     else if(phase==='pause'){SFX.play('resume');setPhase('match')}
     else if(phase==='install'){SFX.play('back');setPhase(installFrom)}
@@ -423,6 +456,9 @@
   function action(cmd){
     if(cmd==='back'||cmd==='pause'||cmd==='resume')return back();
     SFX.play(['quick','lava','fight','restart','local'].includes(cmd)?'confirm':'move');
+    if(phase==='online')return online.action(cmd);
+    if(cmd==='board'||cmd==='shareBest')return online.open(cmd,phase,arena());
+    if(['leaveRace','mode','versus','defaults'].includes(cmd))rival=null;
     const ps=lobby.players,i=+cmd.slice(-1);
     const add=cpu=>{if(ps.length<4)ps.push({kind:roster.find(kind=>!ps.some(p=>p.kind===kind)),cpu})};
     if(cmd==='quick')return start(true);
@@ -436,6 +472,7 @@
     if(cmd==='restart')return match(config);
     if(cmd==='help'||cmd==='settings'||cmd==='arenas'){parent=phase;return setPhase(cmd)}
     if(cmd.startsWith('stage')){
+      if(rival?.stage!==Stages[i].id)rival=null;
       prefs.stage=Stages[i].id;save();View.reset();
       return setPhase(parent);
     }
@@ -502,7 +539,7 @@
     const k=e.target.dataset.slider;
     if(k){prefs[k]=e.target.value/100;prefs.mute=false;save()}
   });
-  ui.addEventListener('change',()=>{SFX.play('confirm');renderUI()});
+  ui.addEventListener('change',e=>{if(e.target.type==='range'){SFX.play('confirm');renderUI()}});
   ui.addEventListener('click',e=>{
     const cmd=e.target.closest('button')?.dataset.do;
     if(cmd)action(cmd);
@@ -543,7 +580,7 @@
     if(outro){
       View.tick(game,true);
       if(++outro>60){
-        if(!game.solo||game.newRecord)SFX.play('win');
+        if(!game.solo||game.newRecord||game.run.beatenAt)SFX.play('win');
         setPhase('end');
       }
       return;
@@ -595,7 +632,11 @@
   async function boot(){
     save();Controls.setup(back,menu);
     await Promise.all([View.load(),...['Road','Torque','Body'].map(f=>document.fonts.load('32px '+f))]);
-    setPhase('title');$('#load').hidden=true;requestAnimationFrame(loop);
+    setPhase('title');
+    // Keep an active attempt intact if a link targets this tab. The pending
+    // challenge opens on return to the title screen.
+    window.addEventListener('hashchange',()=>{if(!game||phase==='end')online.incoming()});
+    $('#load').hidden=true;requestAnimationFrame(loop);
   }
   boot().catch(err=>{
     console.error(err);$('#load').innerHTML='<button onclick="location.reload()">Reload / Yritä uudelleen</button>';

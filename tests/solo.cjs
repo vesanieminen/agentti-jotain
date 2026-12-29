@@ -112,3 +112,34 @@ test('unreadable saves and blocked storage fall back to a playable in-memory gho
     assert.equal(start(Solo).run.ghost.kind,'artio');
   }
 });
+
+test('a rival overrides the hidden personal ghost without taking over the local record',()=>{
+  const Solo=reload(new Map()),friend=reload(new Map());
+  const old=start(Solo);
+  play(old,i=>({jump:i===3||i===20}));
+  const personal=Solo.best('pasila');
+  const source=new Arena({mode:3,stage:'pasila',seed:123,players:[{kind:'agent'}]});
+  source.run=new friend(source);
+  play(source,hop);
+  const target={...friend.best('pasila'),name:'Meri',stage:'pasila'};
+  const race=()=>{
+    const g=new Arena({mode:3,stage:target.stage,seed:target.seed,players:[{kind:'kipina'}]});
+    g.run=new Solo(g,false,target);
+    assert.equal(g.run.previous,target);
+    assert.equal(g.run.ghost.kind,target.kind);
+    assert.equal(g.run.replay.seed,g.seed);
+    assert.notEqual(g.seed,personal.seed);
+    return g;
+  };
+  const lost=race();
+  play(lost);
+  assert.equal(lost.run.beatenAt,0);
+  assert.equal(Solo.best('pasila'),personal);
+  const won=race();
+  play(won,()=>won.course.brain(won,won.players[0]));
+  assert.ok(won.run.beatenAt&&won.newRecord);
+  assert.equal(Solo.best('pasila').kind,'kipina');
+  assert.equal(Solo.best('pasila').seed,target.seed);
+  assert.equal(won.run.ghost.bestHeight,target.peak);
+  assert.equal(friend.best('pasila').kind,'agent');
+});

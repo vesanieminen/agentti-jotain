@@ -456,3 +456,136 @@ h1{font-size:clamp(31px,6.6cqh,76px);letter-spacing:.01em;text-shadow:.05em .07e
   .soloResults .winners{display:none}
   .soloStatus{gap:5px}
 }
+
+/* Solo rivals and online records */
+.trophyBtn svg{color:#ffcb54}
+.trophyBtn:before{background:#ffbb56}
+.linkBtn svg{color:#6eefff}
+.linkBtn:before{background:#52d3ff}
+.soloStatus .smallBtn{font-size:clamp(14px,2.1cqh,20px);min-height:2em}
+.soloStatus .rivalGoal,.rivalExit,.rivalGoal{color:#ff9ee9}
+.rivalGoal{display:flex;align-items:center;gap:.45em;font:clamp(15px,3cqh,29px) Torque;text-transform:uppercase}
+.rivalExit:before,.raceBtn:before{background:#ff94df}
+.raceNow:after{background:linear-gradient(#ffeafe 0 6%,#ffb0ef 6%,#fc77d6 89%,#b23898 89%)}
+.onlineHead{flex-shrink:0;gap:4px}
+.onlineHead h1{font-size:clamp(22px,min(6.6cqh,5.3cqw),64px);text-align:center}
+.leaderboard{width:min(100%,980px);min-height:120px;display:flex;flex-direction:column;flex:1 1 0;--space:clamp(6px,1.65cqh,18px)}
+.scoreTabs{display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(4px,.9cqw,14px)}
+.scoreTab{height:clamp(46px,12cqh,118px);isolation:isolate;overflow:hidden;border:2px solid #536599;
+  color:#e7edff;clip-path:var(--edge);text-shadow:1px 2px 2px #03061c;font-size:clamp(14px,min(3.9cqh,2.4cqw),31px)}
+.scoreTab img,.scoreTab:after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.scoreTab:after{content:'';background:linear-gradient(#0b14376b,#070921cc);z-index:-1}
+.scoreTab[aria-pressed=true]{color:#fff3cb;border-color:#ffc047;box-shadow:0 -4px 0 #ff6a0a inset}
+.scoreTab[aria-pressed=true]:after{background:linear-gradient(#ff990c0a,#4c1236bf);bottom:4px;height:auto}
+.scoreTab:is(:focus-visible,.pad-focus,:hover){border-color:#fff}
+.boardLabel,.boardLabel b,.ownScore,.scoreRow,.runBadge{display:flex;align-items:center}
+.boardLabel{justify-content:space-between;margin:var(--space) 0;color:#9befff;font-size:clamp(13px,2.2cqh,19px)}
+.boardLabel b{font:clamp(16px,3cqh,27px) Torque;color:#ffdd76;text-transform:uppercase;gap:.5em}
+.scores{display:flex;flex-direction:column;gap:4px;position:relative;flex:1;min-height:0;
+  background:repeating-linear-gradient(120deg,#0a0d2890 0 12px,#0b0e299d 12px 24px);overflow-y:auto;
+  border-block:1px solid #6570a4;scrollbar-width:thin;scrollbar-color:#8792d2 #0e1233;overscroll-behavior:contain}
+.scoreRow,.ownScore{gap:clamp(8px,1.7cqw,19px);font-size:clamp(17px,3.55cqh,32px);padding:.31em .7em;flex:none}
+.scoreRow{background:linear-gradient(96deg,#283969,#111737 75%);box-shadow:inset 4px 0 var(--medal);--medal:#b6cdfd}
+.scoreRow:nth-child(1){--medal:#ffd35b;background:linear-gradient(99deg,#76462c,#33223f 36%,#211635)}
+.scoreRow:nth-child(2){--medal:#ecf6ff}
+.scoreRow:nth-child(3){--medal:#ffab75}
+.scoreRow.mine{box-shadow:inset 0 0 0 2px #61f5f3}
+.place,.racer b,.scorePeak,.runBadge{font:1em Torque;text-transform:uppercase}
+.place{width:1.55em;text-align:center;color:var(--medal);font-size:1.2em}
+.scoreRow canvas,.runBadge canvas{image-rendering:pixelated;width:2.25em;height:2.25em;background:#070c2ab5;clip-path:var(--edge)}
+.racer{flex:1;min-width:0}
+.racer b,.racer small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scorePeak{text-align:right;color:var(--medal)}
+.racer small,.scorePeak small,.runBadge small{font:.61em Body;display:block;color:#c2d5ff;text-transform:none}
+.scoreRow .smallBtn,.ownScore .smallBtn{font-size:.77em;min-height:2.15em}
+.scoreRow .square,.ownScore .square{min-width:2.15em}
+.raceBtn{color:#ffadec}
+.ownScore{margin-top:var(--space);background:linear-gradient(103deg,#162955,#080e2bf2);clip-path:var(--edge);padding:.52em .7em;border-bottom:3px solid #4adde9}
+.ownScore .major{font-size:.87em}
+.ownScore .racer,.scoreRow.mine .racer{color:#7efaf6}
+.ownScore .trophyBtn{color:#231427}
+.ownScore .trophyBtn svg{color:inherit}
+.ownScore .trophyBtn:after{background:linear-gradient(#ffe780,#ff9425)}
+.emptyScores,.scoreCard{display:flex;align-items:center;flex-direction:column;text-align:center;gap:var(--space,1em);margin:auto}
+.emptyScores{color:#e0e6ff;font-size:clamp(14px,2.7cqh,24px);padding:.45em}
+.emptyScores>svg,.scoreCard>svg{color:#ffce5e;font-size:clamp(32px,8cqh,88px);filter:drop-shadow(0 .09em #c85a18)}
+.scoreCard{width:min(100%,30em);font-size:clamp(16px,2.7cqh,23px);background:linear-gradient(130deg,#232f60,#0c102cf5);
+  clip-path:var(--edge);box-shadow:inset 0 0 0 2px #768bc0;border-top:4px solid #ffac40;padding:1.15em 1.65em;line-height:1.4}
+.scoreCard p{color:#dae4ff}
+.scoreCard [role=status]{min-height:1.4em;color:#82fbef}
+.runBadge{font-size:1.62em;color:#ffdb78;gap:.45em;text-align:left}
+.runBadge small{font-size:.56em;margin-top:.18em}
+.scoreCard label{text-align:left;width:100%;color:#8cfaff}
+.scoreCard input{display:block;font:inherit;width:100%;border:2px solid #697db5;background:#0a0e2b;color:#fff4d8;
+  padding:.52em .7em;user-select:text;-webkit-user-select:text;margin-top:.26em}
+.scoreCard input:focus{border-color:var(--ice)}
+.scoreCard #raceURL{font-size:max(16px,.85em);margin:0;color:#b1ccfc}
+.scoreCard .major{font-size:1.3em;min-width:6.6em}
+@container arena (max-aspect-ratio:1/1){
+  .soloStatus .smallBtn{margin-top:.18em}
+  .rivalExit{font-size:3.75cqw;padding:0 .45em}
+  .bottomrow .trophyBtn{padding:0 .55em;font-size:min(3.75cqw,2.25cqh);gap:.3em}
+  .resultActions{gap:1.6cqw}
+  .resultActions .smallBtn{font-size:4cqw;padding:0 .65em}
+  .scoreTabs{grid-template-columns:repeat(2,1fr)}
+  .scoreTab{height:min(8.6cqh,17cqw);font-size:min(5.1cqw,3.1cqh)}
+  .boardLabel,.boardLabel b{font-size:clamp(12px,3.6cqw,20px)}
+  .boardLabel b{gap:.3em}
+  .scoreRow,.ownScore{font-size:clamp(15px,4.8cqw,28px);gap:1.4cqw;padding:.48em .4em}
+  .scoreRow .smallBtn,.ownScore .smallBtn{font-size:.8em;padding:0 .58em;min-height:max(36px,2.15em)}
+  .scoreRow .square,.ownScore .square,.scoreRow .raceBtn{min-width:max(35px,2.15em);padding:0}
+  .scoreRow .raceBtn span{display:none}
+  .scoreRow .place{font-size:1em;width:1.24em}
+  .scoreRow canvas{width:1.92em;height:1.92em}
+  .scoreCard{padding:1em .82em}
+  .scoreCard .major{font-size:clamp(16px,5.5cqw,28px)}
+  .scoreCard .runBadge{font-size:min(6.4cqw,32px)}
+}
+@container arena (max-height:520px) and (orientation:landscape){
+  .onlineHead{margin-bottom:1.1cqh}
+  .onlineHead h1{font-size:clamp(19px,7cqh,34px)}
+  .scoreTab{height:13cqh;font-size:clamp(14px,4.8cqh,20px)}
+  .scoreRow,.ownScore{padding:.25em .6em;font-size:clamp(16px,4.65cqh,21px)}
+  .scoreRow .smallBtn,.ownScore .smallBtn{font-size:.85em}
+  .emptyScores{flex-direction:row;font-size:14px}
+  .scoreCard{--space:1.6cqh;width:min(100%,660px);padding:2cqh 1.5em;font-size:clamp(13px,3.8cqh,16px)}
+  .scoreCard label{display:flex;align-items:center;gap:1em}
+  .scoreCard label input{flex:1}
+  .scoreCard input{margin:0;font-size:16px;padding:.26em .52em}
+  .runBadge{font-size:1.35em}
+  .scoreCard .major{font-size:1.23em}
+  .soloStatus .smallBtn{min-height:27px;font-size:13px}
+}
+@container arena (max-height:335px) and (orientation:landscape){
+  .boardLabel,.boardLabel b{font-size:13px}
+  .scoreCard{--space:4px;padding:4px 10px}
+  .scoreCard .runBadge{font-size:16px}
+  .runBadge canvas{width:1.8em;height:1.8em}
+  .scoreCard .runBadge small{display:inline;margin-left:.5em;font-size:.78em}
+  .emptyScores{padding:0}
+}
+.lavaTools{display:flex;align-items:center;gap:.45em}
+.lavaTools .square{color:#bbd7ff}
+@container arena (max-aspect-ratio:1/1){
+  .lavaTools{gap:.65cqw}
+  .lavaTools .smallBtn,.lavaTools .square{min-width:9cqw;padding:0 .35em}
+  .lavaTools .trophyBtn span,.lavaTools .pick span{display:none}
+  .lavaTools .trophyBtn svg{font-size:1.28em}
+}
+@container arena (max-width:420px) and (orientation:portrait){
+  .ownScore:has(.square){display:grid;grid-template-columns:1fr 1fr auto;gap:.35em .5em}
+  .ownScore:has(.square) .racer{grid-column:span 2;display:flex;align-items:center;gap:.5em}
+  .ownScore:has(.square) .racer small{font-size:.84em}
+  .ownScore:has(.square) .square{justify-self:end}
+  .ownScore:has(.square) .trophyBtn{grid-column:span 2}
+  .soloStatus .rivalGoal{font-size:4.22cqw}
+}
+@container arena (max-height:640px) and (orientation:portrait){
+  .lavaSetup .cast{margin-block:1.55cqh}
+  .lavaSetup .cast .candidate canvas{height:min(17cqh,32cqw)}
+  .soloBottom{padding-top:.45em}
+}
+@container arena (max-height:520px) and (orientation:landscape){
+  .lavaSetup .cast .candidate canvas{height:clamp(50px,100cqh - 193px - var(--safe-b) - var(--safe-t),36cqh)}
+  .rivalExit{min-height:28px;font-size:13px}
+}

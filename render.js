@@ -551,33 +551,48 @@
   const phantom=document.createElement('canvas');
   phantom.width=phantom.height=320;
   const echo=phantom.getContext('2d');
+  const rivalColour='#ff95e3',winColour='#ffe379';
+  function finishFlag(x,y,col){
+    rect(x,y,2,17,col);
+    for(let row=0;row<3;row++)for(let colIndex=row%2;colIndex<4;colIndex+=2)
+      rect(x+2+4*colIndex,y+4*row,4,4,col);
+  }
   function raceGhost(game,u,dy,layout,lang,still){
     const run=game.run;
     if(!run?.previous)return;
-    const {ghost,previous}=run, goal=-previous.peak;
-    const gold='#ffe379',ice='#80ffff',scale=tagScale(u);
+    const {ghost,previous,rival}=run, goal=-previous.peak;
+    const goalColour=rival&&!run.beatenAt?rivalColour:winColour;
+    const tint=rival?rivalColour:'#80ffff',scale=tagScale(u);
     if(goal<game.lavaY && goal*u+dy>-30){
-      for(let x=-416;x<410;x+=24)rect(x,goal-1,14,3,'#ffec8899');
+      for(let x=-416;x<410;x+=24)rect(x,goal-1,14,3,rival?goalColour+'cd':'#ffec8899');
       c.save();c.translate(412,goal);c.scale(scale,scale);
-      path([0,-14,-65,-14,-74,0,-65,13,0,13],'#221330');
-      rect(-3,-14,5,27,gold);
-      text((previous.peak/40).toFixed(1)+' m',-35,0,16,gold,'Torque','center',55);
+      const end=rival?-88:-65;
+      path([0,-14,end,-14,end-9,0,end,13,0,13],'#221330');
+      if(rival)finishFlag(-86,-8,goalColour);
+      rect(-3,-14,5,27,goalColour);
+      text((previous.peak/40).toFixed(1)+' m',-35,0,16,goalColour,'Torque','center',55);
       c.restore();
     }
     if(!ghost?.stocks||game.done)return;
     const p=game.players[0],x=round(ghost.x),y=round(ghost.y);
     const ceiling=((layout.top?layout.bottom+7*dpr:H*.1)-dy)/u;
     const side=y>ceiling&&y-117<ceiling+13*scale;
-    const together=abs(p.x-x)<56*scale&&abs(p.y-y)<65;
     if(y>=game.lavaY+106)return;
+    const name=rival?rival.name:(lang==='fi'?'HAAMU':'GHOST');
+    let half=35;
+    if(rival){
+      c.font='15px Torque';
+      half=clamp(Math.ceil(c.measureText(name).width/2)+8,29,66);
+    }
+    const together=abs(p.x-x)<(half+21)*scale&&abs(p.y-y)<65;
     if(y>ceiling){
       echo.clearRect(0,0,320,320);
       echo.save();echo.translate(160,205);
       Fighters.draw(echo,ghost,run.replay.tick);
       echo.restore();
       echo.save();echo.globalCompositeOperation='source-atop';
-      echo.fillStyle='#41efff96';echo.fillRect(0,0,320,320);
-      echo.fillStyle='#d3ffff99';
+      echo.fillStyle=rival?'#ef43ef9e':'#41efff96';echo.fillRect(0,0,320,320);
+      echo.fillStyle=rival?'#ffdeff99':'#d3ffff99';
       for(let i=0;i<320;i+=6)echo.fillRect(0,i,320,2);
       echo.restore();
       c.save();
@@ -587,7 +602,7 @@
         const age=(game.tick+i*7)%29;
         const trail=sin(age*.1+i*3)*25;
         c.globalAlpha=.76-age*.025;
-        rect(x+trail,y-26-age*2,3,5,ice);
+        rect(x+trail,y-26-age*2,3,5,tint);
       }
       c.restore();
     }
@@ -595,14 +610,15 @@
     // readable even if the player is covering the whole ghost sprite.
     // At the top edge slide the label to the side of the visible sprite.
     // Only show the upward pointer once it is truly offscreen.
-    const offset=side?(x>195?-1:1)*(45+42*scale):0;
-    const tx=together?p.x+(p.x>0?-61:61)*scale:x+offset;
+    const offset=side?(x>195?-1:1)*(45+(half+7)*scale):0;
+    const tx=together?p.x+(p.x>0?-1:1)*(half+26)*scale:x+offset;
+    const edge=(W/2-max(safe.left,safe.right))/u-(half+5)*scale;
     const ty=together?tagY(p)-12*scale:y-(side?58:117);
-    c.save();c.translate(tx,max(ceiling+13*scale,ty));c.scale(scale,scale);
-    path([-35,-11,36,-11,31,9,-38,9],'#072442');
-    rect(-33,8,64,2,ice);
-    if(y<=ceiling)path([-6,-12,0,-18,6,-12],ice);
-    text(lang==='fi'?'HAAMU':'GHOST',-1,0,15,ice);
+    c.save();c.translate(rival?clamp(tx,-edge,edge):tx,max(ceiling+13*scale,ty));c.scale(scale,scale);
+    path([-half,-11,half+1,-11,half-4,9,-half-3,9],rival?'#2a0f36':'#072442');
+    rect(2-half,8,2*half-6,2,tint);
+    if(y<=ceiling)path([-6,-12,0,-18,6,-12],tint);
+    text(name,-1,0,15,tint,'Torque','center',half*2-10);
     c.restore();
   }
   function drawFighters(game,u,teamMode,intro){
@@ -628,19 +644,36 @@
     }
     for(const {p,x} of tags)nameTag(p,teamMode,u,x);
   }
-  function hudLayout(n,touch){
+  function hudLayout(n,touch,rival){
     const compact=n>2||portrait,top=touch||portrait;
     const u=portrait?W/650:min(W/900,H/490);
     const cols=portrait&&n>=4?Math.ceil(n/2):n;
     const margin=12*u,left=margin+safe.left,right=margin+safe.right;
     const span=W-left-right;
-    const hudWidth=compact?min(span/cols-5*u,188*u):min(246*u,span*.31);
+    const hudWidth=compact?min(span/cols-5*u,(rival?265:188)*u):min(246*u,span*.31);
     const hu=hudWidth/240;
     const safeTop=top?max(.022*H,9*u)+safe.top:0;
     const line=portrait?max(52*u,42*dpr):0;
     const lowTimer=touch&&!portrait&&n>2;
     const bottom=safeTop+line+60*hu+(n>cols?68*hu:0);
     return {u,top,cols,margin,left,span,hudWidth,hu,safeTop,line,lowTimer,bottom};
+  }
+  function rivalScore(game,lang){
+    const {rival,ghost,beatenAt}=game.run;
+    const accent=beatenAt?winColour:rivalColour;
+    const celebrate=beatenAt&&game.tick-beatenAt<105;
+    const heading=celebrate?(lang==='fi'?'HAASTE VOITETTU!':'GHOST BEATEN!'):rival.name;
+    // Compare peaks at the same instant, then show the final winning margin.
+    const target=beatenAt||!ghost?rival.peak:ghost.bestHeight;
+    const gap=(game.players[0].bestHeight-target)/40;
+    const pace=(gap>0?'+':'')+gap.toFixed(gap&&abs(gap)<.1?2:1)+' m';
+    path([0,24,16,0,232,0,240,8,240,26,220,60,8,60,0,52],accent);
+    path([3,24,237,24,218,57,9,57,3,51],dark);
+    finishFlag(20,4,dark);
+    text(heading,46,13,21,dark,'Torque','left',181);
+    text(pace,49,41,20,gap>0?'#64ffa9':gap<0?'#ff8b74':white,'Torque','center',77);
+    rect(93,30,2,21,accent);
+    text((rival.peak/40).toFixed(1)+' m',157,41,26,white,'Road','center',112);
   }
   function soloScore(game,t,layout,lang){
     const {top,margin,left,span,hudWidth,hu,safeTop,line}=layout;
@@ -652,6 +685,11 @@
     for(let i=0;i<2;i++){
       const color=i?(ahead?'#ffe16a':'#6ff6ff'):colors[0];
       c.save();c.translate(round(left+i*(span-hudWidth)),round(y));c.scale(hu,hu);
+      if(i&&game.run?.rival){
+        rivalScore(game,lang);
+        c.restore();
+        continue;
+      }
       path([0,24,16,0,48,0,56,8,232,8,240,16,240,26,220,60,8,60,0,52],color);
       path([3,25,18,3,46,3,54,11,230,11,237,17,237,25,218,57,9,57,3,51],dark);
       const label=i?(ahead?(fi?'ENNÄTYS!':'NEW BEST!'):(fi?'ENNÄTYS':'BEST')):(fi?'HUIPPU':'PEAK');
@@ -734,7 +772,7 @@
   function draw(game,opts){
     const {touch=false,still=false,teamMode=false,shakeOn=true,intro=0,ended=0,lang='en',t}=opts;
     const title=!game;
-    const layout=game&&hudLayout(game.solo?2:game.players.length,touch);
+    const layout=game&&hudLayout(game.solo?2:game.players.length,touch,game.run?.rival);
     const stage=game?.stage||opts.stage;
     const {x,y,scale,base}=follow(game,touch,layout,intro,still);
     const vibration=shakeOn&&!still?shake:0;

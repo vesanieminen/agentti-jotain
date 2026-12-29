@@ -21,6 +21,8 @@
     settings:'M9 2h6l.6 3.1 2.2 1.3 3.1-1 2.5 4.5-2.5 2v2.2l2.2 2-2.8 4.2-3-1.1-2 1.2L15 23H9l-.6-2.7-2.2-1.2-3 1L.8 16l2.2-2v-2.3L.6 9.5l2.6-4.1 3.1 1L8.4 5ZM8 12.5a4 4 0 1 0 8 0 4 4 0 1 0-8 0',
     fullscreen:'M3 3h7v3H6v4H3zm11 0h7v7h-3V6h-4zM3 14h3v4h4v3H3zm15 0h3v7h-7v-3h4z',
     exit:'M3 7h4V3h3v7H3zm11-4h3v4h4v3h-7zM3 14h7v7H7v-4H3zm11 0h7v3h-4v4h-3z',
+    install:'M10 1h4v10h4l-6 6-6-6h4zM2 14h3v5h14v-5h3v8H2z',
+    rotate:'M4 5h4V2H4L1 5v4h3zm16 14h-4v3h4l3-3v-4h-3zM10 1L1 10l13 13 9-9zm0 4 9 9-5 5-9-9z',
     help:'M4 3h16v2h2v14h-2v2H4v-2H2V5h2zm5 3v2H7v2h3V8h4v2h-2v1h-2v3h3v-2h2v-1h2V8h-2V6zm1 10v2h3v-2z',
     quick:'M11 1h10l-7 9h7L5 24l4-10H3z',
     friends:'M2 7h2V5h5v2h2v5H9v2H4v-2H2zM0 22v-5h2v-2h9v2h2v5zm14 0v-6h-2v-1h9v2h2v5zm0-15h2V5h4v2h2v5h-2v2h-5v-2h-1z',
@@ -60,14 +62,17 @@
     '<use href="#letters" fill="#fff7e2" color="#ff7614"/>'+
     '</g></svg>';
   function title(){
-    const full=!!document.fullscreenElement;
+    const full=Platform.fullscreen();
+    const turn=Platform.showRotate?button('rotate',Platform.rotated()?say('Portrait','Pystytila'):say('Landscape','Vaakatila'),'turnBtn smallBtn','rotate'):'';
+    const install=Platform.installable&&(isTouch||Platform.promptReady)?
+      sq('install',say('Install game','Asenna peli')):'';
     return logo+'<div class="mainrow">'+
       major('quick',say('Quick fight','Pikapeli'),'quick')+
       major('local',say('Local play','Lähipeli'),'friends',true)+'</div>'+
       button('help',say('How to play','Peliohjeet'),'helpBtn smallBtn','help')+
-      '<div class="topbar">'+sq('mute',prefs.mute?say('Sound on','Äänet päälle'):say('Mute','Mykistä'),prefs.mute?'mute':'volume')+
+      turn+'<div class="topbar">'+install+sq('mute',prefs.mute?say('Sound on','Äänet päälle'):say('Mute','Mykistä'),prefs.mute?'mute':'volume')+
       sq('settings',say('Settings','Asetukset'))+
-      (document.fullscreenEnabled?sq('full',full?say('Exit fullscreen','Poistu koko näytöstä'):say('Fullscreen','Koko näyttö'),full?'exit':'fullscreen'):'')+'</div>';
+      (Platform.canExpand()&&(!Platform.installed||full)?sq('full',full?say('Exit fullscreen','Poistu koko näytöstä'):say('Fullscreen','Koko näyttö'),full?'exit':'fullscreen'):'')+'</div>';
   }
   const modeName=()=>[say('Free-for-all','Kaikki vastaan kaikki'),say('Teams','Joukkueet'),say('Co-op','Yhteispeli')][lobby.mode];
   const cpuName=()=>[say('Easy','Helppo'),say('Normal','Normaali'),say('Hard','Vaikea')][lobby.difficulty];
@@ -137,6 +142,21 @@
       '<div class="guide"><h3>K. Artio</h3><p>'+say('Swing the scythe to reflect bullets. Special spins. Attack with ↑ for a launcher or ↓ for a slam.','Heijasta luodit viikatteella. Erikoisliike pyöräyttää. Iske ylös tai alas suuntanapilla.')+'</p><p><strong>↑ + '+say('Special','Erikois')+'</strong> '+say('hooks the ledge from below.','tarttuu reunaan alhaalta.')+'</p></div>'+
       '<div class="guide" style="border-color:var(--ice)"><h3 style="color:var(--ice)">Agentti Jotain</h3><p>'+say('Fire two shots per burst. Special punches and kicks. ↑ + Attack uppercuts. ↓ + Special smoke dashes.','Ammu kaksi luotia. Erikoisliike lyö ja potkaisee. ↑ + isku lyö ylös. ↓ + erikois tekee savusyöksyn.')+'</p><p><strong>↑ + '+say('Special','Erikois')+'</strong> '+say('fires down to boost you up.','ampuu alas ja nostaa sinua.')+'</p></div></div></div>');
   }
+  function offlineStatus(){
+    if(Platform.status==='ready')return say('Ready for offline play','Voit pelata ilman verkkoyhteyttä.');
+    if(Platform.status==='loading')return say('Saving the game for offline play…','Tallennetaan peliä laitteelle…');
+    return say('Offline storage unavailable','Tallennustila ei ole käytettävissä');
+  }
+  function install(){
+    const instructions=Platform.ios?
+      say('Open this game in Safari. Tap <strong>Share</strong>, choose <strong>Add to Home Screen</strong>, then tap <strong>Add</strong>.','Avaa peli Safarissa. Napauta <strong>Jaa</strong>, valitse <strong>Lisää Koti-valikkoon</strong> ja napauta <strong>Lisää</strong>.'):
+      say('Open your browser menu and choose <strong>Install app</strong> or <strong>Add to Home screen</strong>. If neither appears, open this page in Chrome or Edge.','Valitse selaimen valikosta <strong>Asenna sovellus</strong> tai <strong>Lisää aloitusnäyttöön</strong>. Jos kumpaakaan ei näy, avaa peli Chromessa tai Edgessä.');
+    return layer(head(say('Install game','Asenna peli'))+
+      '<div class="guide installGuide"><img src="assets/icon-192.png" width="112" height="112" alt="">'+
+      '<div><h3>VÄISTÄ!</h3><p class="offline" role="status">'+offlineStatus()+'</p>'+
+      (Platform.promptReady?major('prompt',say('Install','Asenna'),'install'):'<p>'+instructions+'</p>')+
+      '</div></div>');
+  }
   function settings(){
     const yes=say('On','Päällä'),no=say('Off','Pois');
     const row=(s,a,v)=>'<div class="optionRow">'+s+pick(a,v)+'</div>';
@@ -147,10 +167,12 @@
       row(say('Screen shake','Ruudun tärinä'),'shake',prefs.shake?yes:no)+
       row(say('Reduced motion','Vähemmän liikettä'),'still',prefs.still?yes:no)+
       row(say('Touch controls','Kosketusohjaus'),'touch',prefs.touch==='auto'?'Auto':prefs.touch==='on'?yes:no)+
-      row(say('Language','Kieli'),'language',prefs.lang==='fi'?'Suomi':'English')+'</div>');
+      row(say('Language','Kieli'),'language',prefs.lang==='fi'?'Suomi':'English')+
+      (Platform.installable?row('VÄISTÄ!','install',say('Install game','Asenna peli')):Platform.installed?'<div class="offline" role="status">'+offlineStatus()+'</div>':'')+'</div>');
   }
   function pause(){
-    return layer('<div class="stack"><h1>'+say('Paused','Tauko')+'</h1>'+
+    return layer((Platform.showRotate?button('rotate',Platform.rotated()?say('Portrait','Pystytila'):say('Landscape','Vaakatila'),'turnBtn smallBtn','rotate'):'')+
+      '<div class="stack"><h1>'+say('Paused','Tauko')+'</h1>'+
       major('resume',say('Resume','Jatka'),'play')+major('help',say('Controls','Ohjaus'),'help',true)+
       major('settings',say('Settings','Asetukset'),'settings',true)+
       major('restart',say('Restart','Uudelleen'),'quick',true)+
@@ -173,11 +195,11 @@
     const wasFocused=focused?.dataset.do;
     focused=null;
     if(phase==='match'){
-      ui.innerHTML=button('pause',say('Pause','Tauko'),'pauseBtn smallBtn square'+(showTouch()?' mobile':''),'pause',true);
+      ui.innerHTML=button('pause',say('Pause','Tauko'),'pauseBtn smallBtn square'+(showTouch()?' mobile'+(game.players.length>2?' multi':''):''),'pause',true);
       $('#buttons').innerHTML=['jump','attack','special','dodge'].map((name,i)=>
         '<div class="touchKey" data-action="'+name+'">'+svg(name)+say(name,['hyppy','isku','erikois','väistö'][i])+'</div>').join('');
     }else{
-      ui.innerHTML=({title,local:choose,help,settings,pause,end})[phase]();
+      ui.innerHTML=({title,local:choose,help,settings,install,pause,end})[phase]();
       const section=ui.querySelector('.screen');
       if(section)section.scrollTop=keep;
       if(wasFocused)focusUI(ui.querySelector('[data-do="'+wasFocused+'"]'));
@@ -204,7 +226,8 @@
       el.value=Number(el.value)+(right?5:-5);el.dispatchEvent(new Event('input',{bubbles:true}));return;
     }
     const pos=a=>{
-      const r=a.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2];
+      const r=a.getBoundingClientRect(),cx=r.x+r.width/2,cy=r.y+r.height/2;
+      return Platform.rotated()?[cy,-cx]:[cx,cy];
     };
     const [x,y]=pos(el);
     const score=b=>{
@@ -253,9 +276,11 @@
     }
     match({players,mode,stocks,difficulty:lobby.difficulty,seconds:quick?180:lobby.seconds});
   }
+  let installFrom;
   function back(){
     if(phase==='match'&&!outro){SFX.play('pause');setPhase('pause')}
     else if(phase==='pause'){SFX.play('resume');setPhase('match')}
+    else if(phase==='install'){SFX.play('back');setPhase(installFrom)}
     else if(phase==='help'||phase==='settings'){SFX.play('back');setPhase(parent)}
     else if(phase==='local'||phase==='end'){SFX.play('back');setPhase('title')}
   }
@@ -270,10 +295,10 @@
     if(cmd==='restart')return match(config);
     if(cmd==='help'||cmd==='settings'){parent=phase;return setPhase(cmd)}
     if(cmd==='title'||cmd==='local')return setPhase(cmd);
-    if(cmd==='full'){
-      const toggle=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
-      toggle?.catch(()=>{});return;
-    }
+    if(cmd==='full')return Platform.toggleFullscreen();
+    if(cmd==='rotate')return Platform.landscape();
+    if(cmd==='install'){installFrom=phase;return setPhase('install')}
+    if(cmd==='prompt')return Platform.install();
     if(cmd.startsWith('kind'))ps[i].kind=ps[i].kind==='artio'?'agent':'artio';
     if(cmd.startsWith('remove'))ps.splice(i,1);
     if(cmd.startsWith('source'))ps[i].cpu=!ps[i].cpu;
@@ -311,8 +336,22 @@
     const cmd=e.target.closest('button')?.dataset.do;
     if(cmd)action(cmd);
   });
-  document.addEventListener('fullscreenchange',()=>{if(phase==='title')renderUI()});
-  window.addEventListener('resize',()=>{View.resize();painted=-1});
+  function fit(){
+    View.resize();
+    Controls.resize();
+    painted=-1;
+  }
+  addEventListener('vaista:app',()=>{
+    if(phase==='install'&&Platform.installed)setPhase(installFrom);
+    else if(phase==='title'||phase==='pause'||phase==='install')renderUI();
+    const note=ui.querySelector('.offline');
+    if(note)note.textContent=offlineStatus();
+  });
+  // A phone can change usable height without firing orientationchange, for
+  // example when Safari retracts its tab bar. Keep the same match and inputs.
+  new ResizeObserver(fit).observe($('#stage'));
+  window.addEventListener('resize',fit);
+  matchMedia('(orientation: portrait)').addEventListener('change',()=>{Controls.clear();fit()});
   window.addEventListener('blur',()=>{Controls.clear();if(active&&!outro)back()});
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden&&active&&!outro)back();

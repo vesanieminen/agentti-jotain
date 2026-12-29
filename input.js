@@ -11,6 +11,23 @@
   const btnNames=['jump','attack','special','dodge'];
   const keys=new Set(),taps=new Set(),touchPads=new Map(),touchTaps=new Set();
   const stick=document.querySelector('#stick'),touch=document.querySelector('#touch');
+  // Keep the stick and buttons usable at the edges without hiding a fighter.
+  // Cache layout in stage coordinates so the match loop never forces reflow.
+  let zones;
+  function resize(){zones=null}
+  function fadeNear(players,dx,dy,scale){
+    if(touch.hidden)return;
+    if(!zones)zones=[stick,...touch.querySelectorAll('.touchKey')].map(el=>{
+      const parent=el.offsetParent, r=el.offsetWidth/2;
+      return {el,r,x:parent.offsetLeft+el.offsetLeft+r,y:parent.offsetTop+el.offsetTop+r};
+    });
+    for(const z of zones){
+      const overlap=players.some(p=>p.stocks&&!p.respawn&&
+        Math.abs(dx+p.x*scale-z.x)<z.r+29*scale&&
+        Math.abs(dy+(p.y-42)*scale-z.y)<z.r+42*scale);
+      z.el.classList.toggle('overFighter',overlap);
+    }
+  }
   let sx=0,sy=0,finger,previous=[],pads=[],gameActive=false,mapping=[],onPause,onMenu;
   function clear(){
     taps.clear();keys.clear();touchPads.clear();touchTaps.clear();
@@ -47,6 +64,8 @@
       if(finger!==e.pointerId)return;
       const r=stick.getBoundingClientRect();
       let x=(e.clientX-r.left-r.width/2)/r.width*2,y=(e.clientY-r.top-r.height/2)/r.height*2;
+      // A clockwise-turned stage has its local x axis pointing down-screen.
+      if(Platform.rotated())[x,y]=[y,-x];
       const l=Math.max(1,Math.hypot(x,y));
       x/=l;y/=l;
       stick.lastElementChild.style.transform='translate('+x*60+'%,'+y*60+'%)';
@@ -77,7 +96,7 @@
     };
   }
   function activate(active,showTouch,humans,firstPad,newMatch=false){
-    clear();gameActive=active;touch.hidden=!active||!showTouch;
+    clear();resize();gameActive=active;touch.hidden=!active||!showTouch;
     if(!active)return;
     const free=Array.from({length:humans},(_,i)=>(i+firstPad)%humans);
     if(newMatch)mapping=[];
@@ -131,5 +150,5 @@
     taps.clear();touchTaps.clear();
     return input;
   }
-  window.Controls={setup,activate,poll,read,clear,padCount:()=>pads.length};
+  window.Controls={setup,activate,poll,read,clear,resize,fadeNear,padCount:()=>pads.length};
 })();

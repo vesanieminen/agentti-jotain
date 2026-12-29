@@ -18,7 +18,18 @@ A browser platform fighter set above the tracks at Pasila station. Choose **Quic
 | 4 | Numpad 8, 4, 5, 6 | Num 0 | Num 1 | Num 2 | Num 3 |
 | Standard gamepad | Stick / D-pad | A or Y | X | B | Shoulder |
 
-Press Esc or Start to pause. On a shared keyboard some combinations can be limited by hardware key rollover. Connect gamepads before starting a match and press a button to let the browser recognize each one. The lobby shows assigned controller numbers. On phones, use the touch stick and buttons for P1 and pair gamepads or a keyboard for other players. Landscape offers a wider view. Audio begins after an interaction.
+Press Esc or Start to pause. On a shared keyboard some combinations can be limited by hardware key rollover. Connect gamepads before starting a match and press a button to let the browser recognize each one. The lobby shows assigned controller numbers. Audio begins after an interaction.
+
+### Phones and offline play
+
+Turn your phone sideways for landscape play. If the screen stays upright, tap **Landscape** on the title or pause screen and hold the phone with its top edge on your left. You can turn the phone during a match. P1 uses the touch stick and buttons. Pair gamepads or a keyboard for other players.
+
+Open [VÄISTÄ!](https://vesanieminen.github.io/agentti-jotain/) in your browser to install it.
+
+- On Android, tap the download icon and choose **Install** or follow the browser instructions.
+- On iPhone or iPad, open the game in Safari and choose **Share → Add to Home Screen → Add**.
+
+Launch the installed game once while online. When Settings shows **Ready for offline play**, the arena, music and sound effects are saved. The installed game starts in landscape. Updates download in the background and take effect after you close all game windows and reopen the game.
 
 ### Moves
 
@@ -40,9 +51,11 @@ Double jump, shorten a jump by releasing early, press down through the side plat
 
 The game uses Canvas 2D and Web Audio. There are no runtime dependencies or build steps. Serve this directory with any static web server, e.g. `python3 -m http.server 3000`. Use a recent Node.js release for the following commands.
 
-- `node --test tests/engine.cjs` runs deterministic simulation tests.
+- `node --test tests/*.cjs` runs simulation, app manifest and offline cache tests.
 - `node tools/standalone.cjs ../vaista.html` builds an offline HTML edition with embedded art, fonts and sounds.
 
 The simulation runs at a fixed 60 Hz. `engine.js` owns combat and CPU decisions, `fighters.js` draws articulated sprites, `render.js` handles Pasila, camera, HUD and effects, `input.js` maps devices, `sound.js` handles audio, and `game.js` controls the menus and match loop.
+
+`platform.js` manages screen orientation, fullscreen and installation. Test service workers over HTTPS or localhost. Keep the offline asset list in `sw.js` up to date. GitHub Pages uses the commit SHA as the cache version. When testing local changes, bypass the service worker or unregister it in developer tools.
 
 The original soundtrack is **Yövuoro**. Barlow, Barlow Condensed and Tomorrow are distributed under their SIL Open Font Licenses in [licenses](licenses/).

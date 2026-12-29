@@ -24,11 +24,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test tests/engine.cjs
+      - run: node --test tests/*.cjs
       - name: Assemble static site and offline edition
         run: |
           mkdir -p public
-          cp -R index.html *.js style.css assets licenses public/
+          cp -R index.html *.js manifest.webmanifest style.css assets licenses public/
+          sed -i "s/local-v1/$GITHUB_SHA/" public/sw.js
           node tools/standalone.cjs public/vaista.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

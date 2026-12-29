@@ -4,9 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
   <meta name="theme-color" content="#090d28">
+  <meta name="application-name" content="VÄISTÄ!">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="VÄISTÄ!">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="description" content="VÄISTÄ! A local pixel-art platform fighter in Pasila. Duel the CPU or battle with up to four players on one screen.">
   <title>VÄISTÄ! — Pasila</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
   <link rel="icon" href="assets/cone.svg">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -27,6 +33,7 @@
       const pic=new Image(); pic.onload=()=>ok(pic); pic.onerror=()=>fail(path); pic.src=assetURL(path);
     });
   </script>
+  <script src="platform.js"></script>
   <script src="engine.js"></script>
   <script src="fighters.js"></script>
   <script src="sound.js"></script>

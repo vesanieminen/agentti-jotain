@@ -22,9 +22,10 @@ const licenses = files('licenses').map(file => file + '\n\n' + read(file)).join(
 // Inline fonts in their CSS rules. Image and audio loaders look up the other
 // data URIs by their original relative paths through window.assetURL.
 const embedded = Object.fromEntries(files('assets')
-  .filter(file => !mime[path.extname(file)]?.startsWith('font/'))
+  .filter(file => !/\/(?:icon-|apple-touch-icon)/.test(file) && !mime[path.extname(file)]?.startsWith('font/'))
   .map(file => [file, dataURI(file)]));
 const html = read('index.html')
+  .replace(/<link rel="(?:manifest|apple-touch-icon)"[^>]*>/g, '')
   .replace(/<link rel="icon" href="([^"]+)">/, (_, file) =>
     '<link rel="icon" href="' + dataURI(file) + '">')
   .replace(/<link rel="stylesheet" href="([^"]+)">/g, (_, file) => {

@@ -1,0 +1,19 @@
+{
+  "name": "VÄISTÄ!",
+  "short_name": "VÄISTÄ!",
+  "description": "A pixel-art platform fighter above Pasila station. Play solo or with up to four people on one device.",
+  "lang": "en",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "theme_color": "#090d28",
+  "background_color": "#090c23",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    {"src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "assets/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

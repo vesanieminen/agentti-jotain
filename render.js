@@ -8,7 +8,7 @@
   const colors=['#ff8214','#21c2ff','#54f6a4','#ff64b5','#ffe063','#b49aff'];
   const names={artio:'K. ARTIO',agent:'AGENTTI JOTAIN'};
   const white='#fff8e4',dark='#0a0a23';
-  let sky,bridge,W,H,portrait,cam,frame=0,shake=0,flare=0,zoom=0,particles=[],ghosts=[],bursts=[],pulses=[];
+  let sky,bridge,W,H,portrait,cam,safe,dpr,frame=0,shake=0,flare=0,zoom=0,particles=[],ghosts=[],bursts=[],pulses=[];
   async function load(){
     [sky,bridge]=await Promise.all([loadImage('assets/pasila.png'),loadImage('assets/bridge.png'),Fighters.load()]);
     resize();
@@ -18,6 +18,12 @@
     const density=min(2,devicePixelRatio||1,1920/max(w,h));
     W=canvas.width=max(1,round(w*density)); H=canvas.height=max(1,round(h*density));
     portrait=W<=H;
+    // Insets belong to the game surface, which can be turned independently
+    // of the physical screen. Store them once in canvas pixels.
+    dpr=W/max(1,w);
+    const style=getComputedStyle(canvas);
+    const inset=edge=>(parseFloat(style.getPropertyValue('--safe-'+edge))||0)*dpr;
+    safe={left:inset('l'),right:inset('r'),top:inset('t'),bottom:inset('b')};
     c.imageSmoothingEnabled=false;
     cam=null;
   }
@@ -46,27 +52,39 @@
   function glow(x,y,r,alpha=1){
     c.save();c.globalAlpha*=alpha;c.globalCompositeOperation='lighter';c.drawImage(light,x-r,y-r,2*r,2*r);c.restore();
   }
-  function follow(game,title,touch){
+  function follow(game,title,touch,layout){
     const live=game?.players.filter(p=>p.stocks && !p.respawn)||[];
-    const unit=min(W/900,H/(touch?570:504));
+    const wide=touch&&!portrait;
+    const available=wide?W-2*max(safe.left,safe.right):W;
+    const unit=min(available/900,H/(wide&&!title?565:504));
     let x=0,y=-69,scale=unit,base=H*(portrait?(title?.54:.423):title?.641:touch?.59:.621);
+    let ceiling=0,above=0;
     if(!title && live.length){
       const xs=live.map(p=>p.x),ys=live.map(p=>p.y);
       const left=min(...xs,-218),right=max(...xs,218),top=min(...ys,-145),bottom=max(...ys,0);
       x=(left+right)*.5;
-      const above=top-126,below=bottom+(portrait?90:touch?185:114);
+      above=wide?min(...ys,-128)-134:top-126;
+      const below=bottom+(portrait?90:touch?185:114);
       const midpoint=(above+below)/2;
-      scale=min(unit*1.065,W/(right-left+192),(portrait?min(H*.64,W*.89):H*.915)/(below-above));
-      const origin=base+min(0,-top-145)*scale;
-      const yMax=H*(portrait?.69:touch?.78:.86)-bottom*scale;
-      const yMin=H*(portrait?.13:.09)-above*scale;
-      base=yMax>=yMin?clamp(origin,yMin,yMax):H*(portrait?.39:.49)-midpoint*scale;
+      ceiling=wide?layout.bottom+3*dpr:H*(portrait?.13:.09);
+      const floor=wide?H*.79-safe.bottom:H*(portrait?.69:.86);
+      const fitY=wide?(floor-ceiling)/(bottom-above):(portrait?min(H*.64,W*.89):H*.915)/(below-above);
+      scale=min(unit*1.065,available/(right-left+192),fitY);
+      const yMax=floor-bottom*scale;
+      const yMin=ceiling-above*scale;
+      base=wide||yMax>=yMin?clamp(base,yMin,yMax):H*(portrait?.39:.49)-midpoint*scale;
       y=midpoint;
     }
     if(!cam)cam={x,y,scale,base};
     const speed=scale<cam.scale?.22:.06;
     cam.x=mix(cam.x,x,.13);cam.y=mix(cam.y,y,.08);cam.base=mix(cam.base,base,.135);
     cam.scale=mix(cam.scale,scale,speed);
+    if(wide&&live.length){
+      // A fast launch can outrun the camera easing. Keep the highest fighter
+      // clear of the HUD while zooming out, even for four-player co-op.
+      cam.scale=min(cam.scale,scale*1.07);
+      cam.base=max(cam.base,ceiling-above*cam.scale);
+    }
     return cam;
   }
   function scenery(x,y,t,title,still){
@@ -309,23 +327,28 @@
     text(tag,x,y-12,13,dark,'Torque');
     if(p.gun>0)rect(x-width,y-4,(1-p.gun/36)*2*width,2,white);
   }
-  function hud(game,t,touch,teamMode,lang){
-    const roster=game.players,n=roster.length;
-    const compact=n>2||portrait;
-    let u=min(W/900,H/490);
-    if(portrait)u=W/650;
-    const top=touch||portrait;
-    const cols=portrait&&n>=4?Math.ceil(n/2):n, margin=12*u;
-    const hudWidth=compact?min((W-margin*2)/cols-5*u,188*u):246*u;
+  function hudLayout(n,touch){
+    const compact=n>2||portrait,top=touch||portrait;
+    const u=portrait?W/650:min(W/900,H/490);
+    const cols=portrait&&n>=4?Math.ceil(n/2):n;
+    const margin=12*u,left=margin+safe.left,right=margin+safe.right;
+    const span=W-left-right;
+    const hudWidth=compact?min(span/cols-5*u,188*u):min(246*u,span*.31);
     const hu=hudWidth/240;
-    const safeTop=top?max(.022*H,9*u):0;
-    const topLine=portrait||n>2;
-    const line=topLine?max(42*u,42*W/canvas.clientWidth):0;
+    const safeTop=top?max(.022*H,9*u)+safe.top:0;
+    const line=portrait?max(52*u,42*dpr):0;
+    const lowTimer=touch&&!portrait&&n>2;
+    const bottom=safeTop+line+60*hu;
+    return {u,top,cols,margin,left,span,hudWidth,hu,safeTop,line,lowTimer,bottom};
+  }
+  function hud(game,t,layout,teamMode){
+    const roster=game.players,n=roster.length;
+    const {u,top,cols,margin,left,span,hudWidth,hu,safeTop,line,lowTimer}=layout;
     for(const p of roster){
       const flip=p.id>=n/2 && n===2,accent=colors[p.id];
       const factor=pulses[p.id]/13||0;
-      const x=n<=2?(flip?W-margin-hudWidth:margin):margin+(p.id%cols)*(W-2*margin-hudWidth)/(cols-1);
-      const y=top?safeTop+line+Math.floor(p.id/cols)*68*hu:H-margin-60*hu;
+      const x=left+(p.id%cols)*(span-hudWidth)/(cols-1);
+      const y=top?safeTop+line+Math.floor(p.id/cols)*68*hu:H-safe.bottom-margin-60*hu;
       c.save();c.translate(round(x),round(y));c.scale(hu,hu);
       if(!p.stocks)c.globalAlpha=.46;
       c.save();
@@ -334,7 +357,7 @@
       path([3,25,18,3,46,3,54,11,230,11,237,17,237,25,218,57,9,57,3,51],dark);
       c.save();c.translate(-4,-7);c.scale(2.15,2.15);Fighters.portrait(c,p.kind,1,t,p.variant);c.restore();
       c.restore();
-      const multi=compact&&n>2;
+      const multi=n>2;
       const name=multi?p.label+(teamMode?' / '+(p.team===0?'A':'B'):''):names[p.kind];
       text(name,flip?177:62,26,multi?23:20,white,'Torque',flip?'right':'left',multi?62:73);
       const maxStocks=p.startStocks||3;
@@ -353,7 +376,8 @@
     }
     const timer=Math.ceil(game.time/60),time=('0'+Math.floor(timer/60)).slice(-2)+':'+('0'+timer%60).slice(-2);
     const tu=u*(portrait?1.48:1);
-    c.save();c.translate(W/2,safeTop||7*tu);c.scale(tu,tu);
+    const timerY=lowTimer?H-max(.017*H,safe.bottom+3*dpr)-max(34*dpr,30*tu)/2-15*tu:(safeTop||safe.top+7*tu);
+    c.save();c.translate(W/2,timerY);c.scale(tu,tu);
     path([-66,26,-48,0,63,0,66,5,50,30,-61,30],dark);
     path([-66,24,-50,0,-46,0,-63,26],colors[0]);
     path([66,6,50,30,46,30,63,4],colors[0]);
@@ -370,7 +394,8 @@
   function draw(game,opts){
     const {touch=false,still=false,teamMode=false,shakeOn=true,intro=0,ended=0,lang='en',t}=opts;
     const title=!game;
-    const {x,y,scale,base}=follow(game,title,touch);
+    const layout=game&&hudLayout(game.players.length,touch);
+    const {x,y,scale,base}=follow(game,title,touch,layout);
     const vibration=shakeOn&&!still?shake:0;
     const u=scale*(1+(!still&&shakeOn?zoom:0));
     const dx=W/2-x*u+(random()-.5)*vibration*u,dy=base+(random()-.5)*vibration*u;
@@ -396,8 +421,9 @@
     c.restore();
     if(!still)rain(t,max(W,H*.93),true);
     if(game){
+      if(touch)Controls.fadeNear(game.players,dx/dpr,dy/dpr,u/dpr);
       if(flare>.009&&!still&&shakeOn){c.globalAlpha=flare;rect(0,0,W,H,'white');c.globalAlpha=1}
-      hud(game,t,touch,teamMode,lang);
+      hud(game,t,layout,teamMode);
       if(intro>0){
         if(!touch&&game.players[1]?.cpu&&game.players.length===2&&!Controls.padCount()){
           c.save();

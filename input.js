@@ -29,7 +29,29 @@
     }
   }
   let sx=0,sy=0,finger,gameActive=false,onPause,onMenu;
-  let claimed=[],mapping=[],order=[],states=new Map(),onPicks,unavailable=false;
+  const slots=[0,1,2,3],storageKey='vaista.pads.v1';
+  let claimed=[],mapping=slots.map(()=>null),states=new Map(),onPicks,unavailable=false;
+  let testingPads=false,revision=0,humansPlaying=0,inMatch=false;
+  // The index distinguishes identical controllers. An unrelated device
+  // reusing a browser slot must not inherit the previous owner's settings.
+  const manual=new Map();
+  const validSeat=n=>Number.isInteger(n)&&n>=-1&&n<slots.length;
+  try{
+    const saved=JSON.parse(localStorage.getItem(storageKey)||'[]');
+    if(Array.isArray(saved))for(const item of saved){
+      if(item&&Number.isInteger(item.index)&&item.index>=0&&typeof item.id==='string'&&validSeat(item.player)){
+        manual.set(item.index,item);
+      }
+    }
+  }catch{} // Session-only controls are also available without browser storage.
+  function remember(){
+    try{localStorage.setItem(storageKey,JSON.stringify([...manual.values()]))}catch{}
+  }
+  function preference(index){
+    const pin=manual.get(index);
+    return pin&&pin.id===states.get(index)?.id?pin.player:undefined;
+  }
+  const isPlaying=index=>mapping.slice(0,humansPlaying).includes(index);
   function clear(){
     taps.clear();keys.clear();touchPads.clear();touchTaps.clear();
     for(const state of states.values())state.taps.clear();
@@ -62,7 +84,7 @@
     window.addEventListener('keyup',e=>keys.delete(e.code));
     window.addEventListener('pointerdown',()=>SFX.unlock(),{capture:true,passive:true});
     window.addEventListener('gamepaddisconnected',e=>{
-      if(gameActive&&(!e.gamepad||mapping.includes(e.gamepad.index)))onPause();
+      if(gameActive&&(!e.gamepad||isPlaying(e.gamepad.index)))onPause();
     });
     const move=e=>{
       if(finger!==e.pointerId)return;
@@ -99,27 +121,61 @@
       if(key&&![...touchPads.values()].includes(key))key.classList.remove('on');
     };
   }
-  // The lobby preference is one-based. Auto and unavailable choices start
-  // with P1, even when there are fewer controllers than humans.
-  function padStart(humans,choice){
-    return Number.isInteger(choice)&&choice>0&&choice<=humans?choice-1:0;
-  }
-  function activate(active,showTouch,humans,firstPad=0,newMatch=false){
+  function activate(active,showTouch,humans,continuing=false){
     clear();resize();gameActive=active;touch.hidden=!active||!showTouch;
-    if(!active)return;
-    order=Array.from({length:humans},(_,i)=>(i+firstPad)%humans);
-    if(newMatch)mapping=[];
-    assignPads();
+    // Keep an unplugged player's seat open through pause and settings.
+    // Compact Auto seats again when returning to the lobby or starting fresh.
+    if(!continuing&&(active||inMatch))assignPads(true);
+    inMatch=active||continuing;
+    if(active)humansPlaying=humans;
   }
-  function assignPads(){
-    // Keep players who have actually used their pad in their seats. Idle
-    // devices (including virtual controllers) never reserve a player.
-    for(const i of order)if(!claimed.includes(mapping[i]))mapping[i]=undefined;
-    for(const index of claimed){
-      if(mapping.includes(index))continue;
-      const target=order.find(i=>mapping[i]==null);
-      if(target!=null)mapping[target]=index;
+  function assignPads(reset=!inMatch){
+    // Both the roster and the match read this one table, indexed by human
+    // player number. Preserve automatic seats across hot-plug and pause.
+    const next=slots.map(()=>null);
+    for(const index of states.keys()){
+      const seat=preference(index);
+      if(seat>=0)next[seat]=index;
     }
+    if(!reset)for(const seat of slots){
+      const index=mapping[seat];
+      if(next[seat]==null&&claimed.includes(index)&&preference(index)===undefined)next[seat]=index;
+    }
+    for(const index of claimed){
+      if(preference(index)!==undefined||next.includes(index))continue;
+      const target=slots.find(i=>next[i]==null);
+      if(target!=null)next[target]=index;
+    }
+    mapping=next;
+    revision++;
+  }
+  function assign(index,player){
+    if(!states.has(index)||!validSeat(player))return false;
+    const old=mapping.indexOf(index),other=mapping[player];
+    // Swap an occupied seat. A pad with no previous seat displaces the
+    // occupant to Off instead of making both pads drive one fighter.
+    for(const [key,pin] of manual){
+      if((player>=0&&pin.player===player)||(old>=0&&pin.player===old))manual.delete(key);
+    }
+    if(other!=null&&other!==index)manual.set(other,{index:other,id:states.get(other).id,player:old});
+    manual.set(index,{index,id:states.get(index).id,player});
+    remember();assignPads();
+    return true;
+  }
+  function autoAssign(){
+    manual.clear();remember();assignPads(true);
+  }
+  function devices(){
+    // Read raw values for the tester, before movement dead zones or digital
+    // trigger thresholds. Avoid building these arrays during gameplay.
+    return Array.from(states,([index,{device:p,id}])=>({
+      index,id,standard:p.mapping==='standard',manual:preference(index),
+      buttons:Array.from(p.buttons||[],b=>{
+        const v=Number(b?.value??b)||0;
+        return Math.max(0,Math.min(1,v||Number(!!b?.pressed)));
+      }),
+      axes:Array.from(p.axes||[],v=>Math.max(-1,Math.min(1,Number(v)||0)))
+    }));
   }
   const pressed=(p,n)=>{
     const b=p.buttons?.[n];
@@ -153,23 +209,46 @@
     const wasPlaying=gameActive;
     const devices=connectedPads();
     if(!devices.length&&!states.size)return;
-    const indices=devices.map(p=>p.index);
-    if(gameActive&&mapping.some(i=>states.has(i)&&!indices.includes(i)))onPause();
-    const previous=claimed.length;
-    claimed=claimed.filter(i=>indices.includes(i));
+    const same=p=>states.get(p.index)?.id===String(p.id||'');
+    const changed=devices.length!==states.size||devices.some(p=>!same(p));
+    if(changed){
+      const retained=devices.filter(same).map(p=>p.index);
+      if(gameActive&&mapping.slice(0,humansPlaying).some(i=>i!=null&&!retained.includes(i)))onPause();
+      claimed=claimed.filter(i=>retained.includes(i));
+    }
+    let reroute=changed,reclaim=false;
     const updated=new Map(),commands=[];
     for(const p of devices){
-      const old=states.get(p.index),x=axis(p,0,14,15),y=axis(p,1,12,13);
+      const old=same(p)?states.get(p.index):null,x=axis(p,0,14,15),y=axis(p,1,12,13);
       const menu={claim:pressed(p,8),start:pressed(p,9),ok:pressed(p,0),cancel:pressed(p,1),
         prev:pressed(p,4)||pressed(p,2),next:pressed(p,5)||pressed(p,3),
         left:x<0,right:x>0,up:y<0,down:y>0};
       const raw=[menu.ok||pressed(p,3),pressed(p,2),menu.cancel,
         pressed(p,4)||pressed(p,5),pressed(p,6)||pressed(p,7)];
-      const key=Object.keys(menu).find(k=>menu[k]&&!old?.menu[k]);
+      const state={device:p,id:String(p.id||''),menu,taps:old?.taps||new Set()};
+      updated.set(p.index,state);
+      // Start, View, B and every other input are safe to test. Wait for
+      // release when leaving the tester so nothing spills into the game.
+      if(testingPads||old?.testing){
+        state.testing=Object.values(menu).some(Boolean)||raw.some(Boolean);
+      }
+      if(testingPads||state.testing){
+        state.x=state.y=0;state.held=btnNames.map(()=>false);
+        state.suppressed=raw;state.taps.clear();
+        continue;
+      }
+      let key=Object.keys(menu).find(k=>menu[k]&&!old?.menu[k]);
+      if(key==='claim'&&devices.some(d=>{
+        const pin=manual.get(d.index);
+        return pin&&pin.id===String(d.id||'')&&pin.player>=0;
+      }))key=null;
       if(key||raw.some(Boolean)){
         if(!gameActive&&key==='claim'){
           claimed=[p.index,...claimed.filter(i=>i!==p.index)];
-        }else if(!claimed.includes(p.index))claimed.push(p.index);
+          reclaim=true;
+        }else if(!claimed.includes(p.index)){
+          claimed.push(p.index);reroute=true;
+        }
       }
       if(gameActive){
         if(menu.start&&!old?.menu.start)commands.push({index:p.index,key:'start'});
@@ -177,21 +256,22 @@
       // A held picker, join or resume button must not attack on the first frame.
       const suppressed=raw.map((down,j)=>down&&(!gameActive||old?.suppressed[j]));
       const held=raw.map((down,j)=>down&&!suppressed[j]);
-      const taps=old?.taps||new Set();
-      if(gameActive)held.forEach((down,j)=>{if(down&&!old?.held[j])taps.add(j)});
-      updated.set(p.index,{menu,suppressed,x,y,held,taps});
+      if(gameActive)held.forEach((down,j)=>{if(down&&!old?.held[j])state.taps.add(j)});
+      Object.assign(state,{suppressed,x,y,held});
     }
     // The browser's index is a connection identifier, not a player number.
     // Use one activity order for lobby hints, simultaneous picks and matches.
-    if(gameActive&&previous!==claimed.length)assignPads();
     states=updated;
-    if(!commands.length||wasPlaying!==gameActive)return;
+    if(reroute||reclaim)assignPads(reclaim||!inMatch);
+    if(testingPads||!commands.length||wasPlaying!==gameActive)return;
+    for(const cmd of commands)cmd.port=mapping.indexOf(cmd.index);
+    const allowed=commands.filter(c=>c.port>=0&&(!gameActive||c.port<humansPlaying));
+    if(!allowed.length)return;
     SFX.unlock();
     if(gameActive)return onPause();
-    for(const cmd of commands)cmd.port=claimed.indexOf(cmd.index);
-    if(onPicks?.(commands))return;
+    if(onPicks?.(allowed))return;
     // Ordinary menus share focus. Only a single event can change screens.
-    const key=commands.find(c=>!['prev','next','claim'].includes(c.key))?.key;
+    const key=allowed.find(c=>!['prev','next','claim'].includes(c.key))?.key;
     if(key==='cancel')onPause();
     else if(key)onMenu(key==='start'?'ok':key);
   }
@@ -219,6 +299,8 @@
     for(const state of states.values())state.taps.clear();
     return input;
   }
-  window.Controls={setup,activate,poll,read,clear,resize,fadeNear,padStart,
-    padCount:()=>states.size,joined:()=>claimed.length,unavailable:()=>unavailable};
+  window.Controls={setup,activate,poll,read,clear,resize,fadeNear,
+    testing:on=>{testingPads=on},devices,assign,autoAssign,seats:()=>mapping.slice(),
+    revision:()=>revision,padNumber:index=>[...states.keys()].indexOf(index)+1,
+    padCount:()=>states.size,joined:()=>mapping.filter(i=>i!=null).length,unavailable:()=>unavailable};
 })();

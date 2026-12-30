@@ -571,9 +571,6 @@ h1{font-size:clamp(31px,6.6cqh,76px);letter-spacing:.01em;text-shadow:.05em .07e
   .lavaTools{gap:.65cqw}
   .lavaTools .smallBtn,.lavaTools .square{min-width:9cqw;padding:0 .35em}
   .lavaTools .trophyBtn span{display:none}
-  .bottomrow [data-do=pad] span{position:absolute;clip-path:inset(50%);width:1px;overflow:hidden}
-  .bottomrow [data-do=pad]{gap:.24em;padding:0 .36em;font-size:min(4.2cqw,2.3cqh)}
-  .bottomrow [data-do=pad] svg:first-of-type{width:1.15em;height:1.15em}
   .lavaTools .trophyBtn svg{font-size:1.28em}
 }
 @container arena (max-width:420px) and (orientation:portrait){
@@ -736,12 +733,9 @@ h1{font-size:clamp(31px,6.6cqh,76px);letter-spacing:.01em;text-shadow:.05em .07e
 }
 #stage.cinematic #touch{visibility:hidden;pointer-events:none}
 /* Controller ownership is shared by the lobby, fighter picker and match. */
-.padStatus,.padAccess,.padGuide,.padTag,.picks,.picks span{display:flex;align-items:center;justify-content:center;gap:.45em}
-.padStatus{position:absolute;top:calc(var(--top) + clamp(43px,4.6cqw,74px));right:var(--right);background:#0b1130e6;
-  color:#76ffbb;font:clamp(14px,1.5cqw,23px) Torque;text-transform:uppercase;clip-path:var(--edge);padding:.38em .86em}
-.padStatus:empty,.picks:empty{display:none}
+.padAccess,.padGuide,.padTag,.picks,.picks span{display:flex;align-items:center;justify-content:center;gap:.45em}
+.picks:empty{display:none}
 .padAccess{font-family:Body;color:#ffd675;font-size:.95em;text-transform:none;text-align:center;line-height:1.15}
-.padStatus:has(.padAccess){max-width:min(28cqw,21em)}
 .padTag{display:inline-flex;color:var(--color);gap:.3em;margin-right:.65em}
 .padTag svg,.padGuide svg{width:1.3em;height:1.3em}
 .padGuide{font-size:clamp(12px,min(2.4cqh,2.1cqw),23px);color:#e0e9ff}
@@ -752,17 +746,109 @@ h1{font-size:clamp(31px,6.6cqh,76px);letter-spacing:.01em;text-shadow:.05em .07e
 .picks span{background:#0b112e;padding-right:.8em;clip-path:var(--edge)}
 .picks b{color:var(--ink);background:var(--color);padding:.18em .5em;font-weight:normal}
 @container arena (max-aspect-ratio:1/1){
-  .padStatus{top:auto;bottom:max(1.2cqh,var(--safe-b));right:50%;transform:translateX(50%);white-space:nowrap}
-  .padStatus:has(.padAccess){max-width:95cqw;font-size:min(3.2cqw,1.85cqh)}
   .padGuide{font-size:min(3.45cqw,2.1cqh);gap:.32em}
   .padGuide span:not(:last-child){margin-right:.38em}
   .picks{font-size:3.85cqw}
 }
 @container arena (max-height:335px) and (orientation:landscape){
-  .padStatus{font-size:12px;padding:.24em .65em}
   .padGuide{font-size:11px}
 }
 .drops{margin-top:1em;border-color:#ffc942}
 .itemList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:.9em 1.1em;margin-top:1em}
 .itemList>div{display:flex;align-items:center;gap:.8em;color:#d9e3ff;line-height:1.16}
 .itemList canvas{width:2.5em;height:2.5em;image-rendering:pixelated}
+
+/* Gamepad setup */
+.padLaunch svg{color:#86eaff}
+.padLaunch[data-count]:not([data-count=""]) span:after{content:attr(data-count);color:#65ffb3;margin-left:.45em}
+.padLaunch[data-count]:not([data-count=""]) svg{color:#65ffb3}
+#ui>.padLaunch,.screen>.padLaunch{position:absolute;top:calc(var(--top) + clamp(43px,4.6cqw,74px));right:var(--right)}
+.screen>.padLaunch{top:var(--top)}
+.headTools{display:flex;gap:.45em}
+.headTools .smallBtn.square{min-width:2.4em}
+.padSetup .head{margin-block:auto clamp(9px,2.4cqh,30px)}
+.padSetup .screen{--unit:clamp(11px,min(1.5cqw,2.42cqh),17px);font-size:var(--unit)}
+.padDesk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1em;width:min(100%,1080px);height:clamp(330px,71cqh,568px)}
+.padPanel{display:flex;flex-direction:column;min-height:0;min-width:0;background:#0a102cec;border:1px solid #49588e;clip-path:var(--edge);border-top:.23em solid var(--orange)}
+.padTest{border-top-color:var(--ice)}
+.padBar{display:flex;justify-content:space-between;align-items:center;padding:.65em 1em;gap:.4em;background:linear-gradient(110deg,#202e5b,#11193a)}
+.padBar h2{font-size:1.75em}
+.padBar span{display:inline-flex;gap:.46em;align-items:center;font:1.2em Torque;text-transform:uppercase;white-space:nowrap;letter-spacing:.025em}
+.padCount{color:#b6c8ef}
+.padCount:before{content:'';width:.42em;height:.42em;background:currentColor}
+.hasPads .padCount{color:#66ffba}
+.padTarget,.padKeys.reading{color:var(--pad)}
+.padRows{container:padList / size;flex:1;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#506ca2 #0b1130;display:flex;flex-direction:column;gap:.48em;padding:.8em}
+.padLegend{display:none;margin:auto 0;grid-template-columns:1fr 1fr;gap:.56em;color:#dfe9ff}
+.padLegend h3{grid-column:span 2;color:#86a8df;font-size:1.13em;letter-spacing:.04em}
+.padLegend div{display:flex;gap:.52em;align-items:center;font-size:.95em}
+.padLegend b{font:1.05em Torque;text-align:center;padding:.15em 0;width:4.15em;color:#97dbff;background:#152548;border:1px solid #456194;text-transform:uppercase}
+.padLegend b.on{background:#96eaff;border-color:white;color:var(--ink)}
+@container padList (min-height:15em){
+  .padLegend:nth-child(2){display:grid}
+}
+@container padList (min-height:21em){
+  .padLegend:nth-child(3){display:grid}
+}
+.padRow{background:#151f40;border-left:.23em solid #495785;padding:.28em .62em .55em}
+.padRow.testing{background:linear-gradient(98deg,color-mix(in srgb,var(--pad) 19%,#0b1130),#192544);border-color:var(--pad)}
+.padIdentify{display:flex;text-align:left;width:100%;gap:.5em;min-height:2em;padding:0 0 .18em;color:#dce5ff}
+.padIdentify b,.padIdentify i{font:1.22em Torque;letter-spacing:.02em}
+.padIdentify svg,.padIdentify i,.testing .padIdentify b{color:var(--pad)}
+.padIdentify svg{width:1.4em;height:1.4em}
+.padIdentify span{font:.9em Body;overflow:hidden;text-overflow:ellipsis;flex:1;text-transform:none;color:#b1c6eb}
+.padIdentify i{font-size:1em}
+.padSeats{display:grid;grid-template-columns:repeat(5,1fr);gap:.4em}
+.padSeats button{font-size:1.26em;color:var(--seat);border:1px solid #455988;background:#0b112f;min-height:1.65em;clip-path:polygon(5px 0,100% 0,100% calc(100% - 5px),calc(100% - 5px) 100%,0 100%,0 5px)}
+.padSeats [aria-pressed=true]{background:var(--seat);border-color:var(--seat);color:#08112a}
+.padSeats button:is(.aim,.pad-focus,:hover,:focus-visible){box-shadow:inset 0 0 0 2px white;border-color:white}
+.padEmpty{display:flex;flex-direction:column;align-items:center;margin:auto;text-align:center;gap:.65em;padding:0 1em;max-width:24em}
+.padEmpty>svg{color:var(--orange);width:4em;height:3.2em}
+.padEmpty h3{font-size:1.7em}
+.padEmpty p{color:#c3d4ff;line-height:1.4}
+.padHint,.padFooter{text-align:center;color:#b9c9ee;font-size:.95em;line-height:1.3}
+.padHint{margin:0 .9em;padding:.75em 0;border-top:1px solid #334579}
+.padFooter{margin:1em 0 auto;color:#dee7ff;font-size:1em}
+.padPlot{display:grid;place-items:center;min-height:0;flex:1;background:radial-gradient(ellipse,#314a8177,#08102d33 72%),linear-gradient(#879dff0b 1px,transparent 1px),linear-gradient(90deg,#879dff0b 1px,transparent 1px);background-size:auto,1.3em 1.3em,1.3em 1.3em;container-type:size}
+.padPlot canvas{width:min(94cqw,190cqh);aspect-ratio:2.1 / 1;image-rendering:pixelated}
+.padKeys{background:#151e41;color:#bccdf4;padding:.5em;text-align:center;font:1.32em Torque;letter-spacing:.025em;text-transform:uppercase;overflow-wrap:anywhere;max-height:3.4em;overflow:auto}
+.padNumbers{display:grid;grid-template-columns:repeat(2,1.95fr) repeat(2,1fr);gap:1px;background:#313d63;border-top:1px solid #313d63}
+.padNumbers div{display:grid;justify-items:center;gap:.36em;background:#0b1331;padding:.68em .1em}
+.padNumbers b{font:1.1em Torque;color:#84e2ff}
+.padNumbers span{font:bold .92em monospace;color:#e4ecff;white-space:nowrap}
+@container arena (max-aspect-ratio:1/1){
+  #ui>.padLaunch{top:auto;bottom:max(1cqh,var(--safe-b));right:50%;translate:50%;min-height:clamp(30px,5.5cqh,56px)}
+  .headTools{gap:.22em}
+  .headTools .smallBtn.square{min-width:36px}
+  .padSetup .screen{--unit:clamp(12px,min(3.55cqw,1.9cqh),18px)}
+  .padSetup .head{margin-bottom:1.3cqh}
+  .padSetup .head h1{font-size:min(6.6cqw,4.7cqh)}
+  .padDesk{grid-template-columns:minmax(0,1fr);grid-template-rows:1fr 1fr;height:clamp(420px,79cqh,970px);gap:.8em}
+  .padDesk:has(.padRow:nth-child(3)){grid-template-rows:1.27fr 1fr}
+  .padHint{padding:.44em 0}
+  .padFooter{margin-top:.7em}
+  .padRows{padding:.55em;gap:.42em}
+  .padRow{padding:.08em .5em .32em}
+  .padSeats button{min-height:1.86em}
+  .padNumbers div{padding:.45em .1em;gap:.2em}
+  .padBar{padding:.5em .8em}
+  .padEmpty{gap:.45em}
+  .padEmpty>svg{height:2.4em}
+  .padKeys{padding:.3em}
+}
+@container arena (orientation:landscape) and (max-height:520px){
+  .headTools .smallBtn.square{min-width:2em}
+  .padDesk{height:clamp(180px,71cqh,370px);gap:.7em}
+  .padSetup .screen{--unit:clamp(10.5px,min(1.7cqw,3.38cqh),15px)}
+  .padBar{padding:.35em .72em}
+  .padBar h2{font-size:1.5em}
+  .padRows{padding:.46em;gap:.34em}
+  .padRow{padding:.08em .4em .4em}
+  .padEmpty{gap:.4em}
+  .padEmpty>svg{height:2.55em}
+  .padHint{padding:.4em 0}
+  .padNumbers div{padding:.35em .1em;gap:.18em}
+  .padNumbers span{font-size:.84em}
+  .padKeys{padding:.28em}
+  .padFooter{margin-top:.55em}
+}

@@ -61,13 +61,18 @@ In Free-for-all, Teams and Co-op, **lava starts rising** when the timer reaches 
 
 Press Esc or Start to pause. On a shared keyboard some combinations can be limited by hardware key rollover. Audio begins after an interaction.
 
-**Controller setup.** Press a button on the pad you want to use for P1. The first active pad gets P1, even if an idle device occupies the first browser slot. Other pads join in order. Press **View / Select** in the lobby to claim P1 again. For a keyboard or touch player on P1, set **First pad** to P2 for this session. Each card shows its assigned pad. Disconnecting an assigned controller pauses the match. Reconnect and press Start to resume. If an embedded browser blocks controllers, open [the game directly](https://vesanieminen.github.io/agentti-jotain/).
+**Controller setup.** Open **Gamepads** on the title screen, in the lobby, in Settings or while paused. Connect a controller, focus the game and press a button to reveal it. Press any button or move a stick to identify a pad. The display shows buttons, both sticks and analog trigger pressure in real time. If an embedded browser blocks controllers, open [the game directly](https://vesanieminen.github.io/agentti-jotain/).
+
+- Select **P1–P4** in a controller’s row to assign it. Picking an occupied spot swaps the two pads. If the incoming pad has no player, the displaced pad goes to **Off**. Off pads still work in the tester. Keyboard and touch stay available.
+- With a gamepad alone, hold **Start** to enter assignment mode. Move left or right, then press **A** to assign. **Y** restores Auto, **Start** returns to the tester and **B** goes back to the game menu.
+- Manual choices are stored in this browser by controller name and connection slot. Check the assignments if identical controllers reconnect in a different order. **Auto assign** clears saved choices. In Auto the first pad used outside the tester gets P1, and other pads join in order. **View / Select** in the lobby reclaims P1 in Auto.
+- Quick Fight and solo Lava use **P1**. For additional players, use Local Play or multiplayer Lava. Disconnecting an active player’s controller pauses the match. Reconnect or reassign a replacement before resuming.
 
 **Fighter selection.** Use left/right, **LB / RB** or **X / Y** to change your own fighter. Everyone can choose at the same time. A new pad can join the multiplayer lobby by picking a fighter. A opens your roster and confirms a choice. Start begins the match. Move up or down to navigate the rules and other menu controls. The bumpers still cycle your fighter while navigating. Mouse and touch players can tap the arrows or open any portrait to choose a fighter.
 
 ### Phones and offline play
 
-Turn your phone sideways for landscape play. If the screen stays upright, tap **Landscape** on the title or pause screen and hold the phone with its top edge on your left. You can turn the phone during a match. The touch stick and buttons always control P1. Set **First pad** to **P2** to share a phone with a friend on a controller.
+Turn your phone sideways for landscape play. If the screen stays upright, tap **Landscape** on the title or pause screen and hold the phone with its top edge on your left. You can turn the phone during a match. The touch stick and buttons always control P1. Choose **P2** under **Gamepads** to share a phone with a friend on a controller.
 
 Open [VÄISTÄ!](https://vesanieminen.github.io/agentti-jotain/) in your browser to install it.
 

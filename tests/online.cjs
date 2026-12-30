@@ -6,6 +6,7 @@ const vm=require('node:vm');
 require('../stages.js');
 require('../climb.js');
 require('../engine.js');
+require('../season.js');
 require('../solo.js');
 require('../replay.js');
 
@@ -22,18 +23,18 @@ function record(stage,seed,name){
 const code=record('linna',3487,'Rölli');
 const id='c'.repeat(32);
 const source=fs.readFileSync(require.resolve('../online.js'),'utf8');
-function client(fetch){
-  const storage=new Map(),output={addEventListener(){}},name={value:'Rölli',addEventListener(){}};
+function client(fetch,storage=new Map()){
+  const output={addEventListener(){}},name={value:'Rölli',addEventListener(){}};
   const location={pathname:'/',search:'',hash:'#race='+code};
   const localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)};
   const history={replaceState(){location.hash=''}};
-  const context={location,history,localStorage,Stages,SoloRun,Replay,fetch,AbortController,setTimeout,clearTimeout,View:{names:{karhu:'Karhu'}}};
+  const context={location,history,localStorage,Stages,Season,SoloRun,Replay,fetch,AbortController,setTimeout,clearTimeout,View:{names:{karhu:'Karhu'}}};
   const open=vm.runInNewContext(source+'\nLavaOnline',context);
   const state={location,output,storage};
   const session=open({
     ui:{querySelector:q=>q==='#playerName'?name:q==='#raceURL'?output:null,querySelectorAll:()=>[]},
     say:en=>en,button:cmd=>cmd,svg:icon=>icon,layer:text=>text,heightText:peak=>String(peak),
-    setPhase:next=>state.phase=next,renderUI:()=>{},goSolo:(stage,run)=>state.target={stage,run}
+    setPhase:next=>state.phase=next,renderUI:()=>{},goSolo:(stage,run,week)=>state.target={stage,run,week}
   });
   return {state,session};
 }
@@ -81,4 +82,42 @@ test('an earlier arena response cannot overwrite a later choice',async()=>{
   assert.equal(state.target.stage.id,'linna');
   assert.equal(state.target.run.seed,3487);
   assert.equal(state.storage.size,0);
+});
+
+test('weekly races use the shared route, and switching to all-time clears the week',async()=>{
+  const week=Season.current();
+  const entry=record('maki',Season.seed('maki',week),'Sisu');
+  const {session,state}=client(url=>url.endsWith('maki/weekly')?
+    Response.json({week,now:Date.now(),rows:[{code:entry,id}]}):Response.json({rows:[]}));
+  await session.open('board','local',Stages[2],week);
+  assert.match(session.render(),/Sisu/);
+  await session.action('race0');
+  assert.equal(state.target.week,week);
+  assert.equal(state.target.run.seed,Season.seed('maki',week));
+  await session.open('board','local',Stages[2],week);
+  await session.action('lifetime');
+  assert.doesNotMatch(session.render(),/Sisu/);
+  await session.action('playSolo');
+  assert.equal(state.target.week,0);
+});
+test('only awarded crowns can be equipped, persist offline and can be taken off',async()=>{
+  const key='e'.repeat(32),award={stage:'maki',place:2,week:Season.current()-Season.duration};
+  const store=new Map([['vaista.online.key',key],['vaista.online.id',id]]);
+  const {session}=client((url,options)=>{
+    assert.ok(url.endsWith('/v1/rewards'));
+    assert.deepEqual(JSON.parse(options.body),{key});
+    return Response.json({id,awards:[award]});
+  },store);
+  await session.open('rewards','local',Stages[2]);
+  assert.match(session.render(),/1 \/ 12/);
+  await session.action('wear-maki-1');
+  assert.equal(session.equipped(),null);
+  await session.action('wear-maki-2');
+  assert.equal(session.equipped().place,2);
+  const offline=client(()=>{throw Error('offline')},store).session;
+  await offline.open('rewards','local',Stages[2]);
+  assert.match(offline.render(),/Offline/);
+  assert.equal(offline.equipped().stage,'maki');
+  await offline.action('wear-maki-2');
+  assert.equal(offline.equipped(),null);
 });

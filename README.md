@@ -17,9 +17,13 @@ Select **Lava** on the title screen or cycle **Mode** in Local play.
 
 The gap under **Best** compares your peak with the ghost's peak at the same moment. Positive means you're ahead. Once you beat the gold line, the gold number shows how far you beat your previous record. **Ghost Off** hides the replay while new records still save. Solo records are separate from Versus and stay in this browser on this device. If storage is blocked, they last for the current page session.
 
-**Leaderboard** opens the top 50 solo climbs in each arena. Select a row's pink ghost to race that player on the same route. Choose any fighter and press **Race!** Climb higher than the flag to win. **Retry** keeps the same target. **Exit race** restores your personal ghost preference. A new personal best saves even when you lose the challenge.
+**Weekly** gives everyone the same route in each arena until Monday 00:00 UTC. Your weekly ghost and best start fresh with each route. A weekly run can also improve your personal all-time best. You can climb offline, then post before the deadline. The server checks the course, replays the climb and uses its own clock for the cutoff.
 
-**Post best** lets you publish a nickname, height, fighter, duration and replay. Posting is optional. The server replays each climb before ranking it by peak height, then by shorter duration. It keeps one best per browser per arena. The trash button removes your public entry from the selected arena. This browser holds the key to manage your entries. Remove them before clearing site data if you want to take them down.
+**Leaderboard** shows the top 50 solo climbs in each arena. Switch between **Weekly** and **All-time**. Select a row's pink ghost to race that player on the same route. Choose any fighter and press **Race!** Climb higher than the flag to win. **Retry** keeps the same target. **Exit race** restores your personal ghost preference. A new personal best saves even when you lose the challenge.
+
+**Post best** publishes a nickname, height, fighter, duration and replay to the selected board only. Posting is optional. Post separately to each board to compete on both. The server ranks each browser's best entry by height, then shorter duration, then device ID. The trash button removes your entry from that board. Remove entries before clearing site data if you want to take them down.
+
+**Rewards** shows twelve collectible crowns with matching trails. Finish a week in first, second or third place to earn that arena's gold, silver or bronze edition. Open Rewards after the reset to collect it. Choose a crown to equip P1 across game modes. Select it again to take it off. Cosmetics have no effect on game physics. Your browser holds the key to your results and rewards. Earned items carry over between seasons but clearing site data loses the key.
 
 **Challenge** on the results screen, solo lobby or leaderboard makes a link to your best run. Enter a nickname and use **Copy link** or the device share sheet. You can also share a leaderboard ghost with the arrow beside it. Anyone with the link can race that exact replay, even after the runner posts a better score or removes their entry. The link carries the route and inputs without uploading them. Live rankings require a connection. A cached game can still open direct challenges offline.
 
@@ -55,11 +59,13 @@ In Free-for-all, Teams and Co-op, **lava starts rising** when the timer reaches 
 | 4 | Numpad 8, 4, 5, 6 | Num 0 | Num 1 | Num 2 | Num 3 |
 | Standard gamepad | Stick / D-pad | A or Y | X | B | Shoulder |
 
-Press Esc or Start to pause. On a shared keyboard some combinations can be limited by hardware key rollover. Connect gamepads before starting a match and press a button to let the browser recognize each one. The lobby shows assigned controller numbers. Audio begins after an interaction.
+Press Esc or Start to pause. On a shared keyboard some combinations can be limited by hardware key rollover. Audio begins after an interaction.
+
+Press a controller button to let the browser recognize the pad. The first gamepad controls **P1** by default, even with multiple human players. In a multiplayer lobby, change **First pad** to assign it to another player. The game remembers this choice and shows the assignments on each fighter card. Additional controllers follow in player order, skipping CPUs. Disconnecting an assigned controller pauses the match. Reconnect and press Start to resume.
 
 ### Phones and offline play
 
-Turn your phone sideways for landscape play. If the screen stays upright, tap **Landscape** on the title or pause screen and hold the phone with its top edge on your left. You can turn the phone during a match. P1 uses the touch stick and buttons. Pair gamepads or a keyboard for other players.
+Turn your phone sideways for landscape play. If the screen stays upright, tap **Landscape** on the title or pause screen and hold the phone with its top edge on your left. You can turn the phone during a match. The touch stick and buttons always control P1. Set **First pad** to **P2** to share a phone with a friend on a controller.
 
 Open [VÄISTÄ!](https://vesanieminen.github.io/agentti-jotain/) in your browser to install it.
 
@@ -101,10 +107,12 @@ The simulation runs at a fixed 60 Hz. `stages.js` defines arena layouts, `engine
 GitHub Pages hosts the game. The [Lava service](https://vaista-lava.vaadin-4025.chatgpt.site/v1/pasila) runs separately as an ESM Worker on Sites with a D1 binding named `DB`. The Pages workflow leaves this service untouched. To rebuild the Worker from this checkout, concatenate the shared simulation and API in this order.
 
 ```sh
-cat stages.js climb.js engine.js solo.js replay.js server/worker.mjs > worker.mjs
+cat stages.js climb.js engine.js season.js solo.js replay.js server/worker.mjs > worker.mjs
 ```
 
 In the service project, use this output for `worker/index.js` and copy the ordered migrations from `server/drizzle/` to `drizzle/`. Build and publish the service alongside matching game releases. The server accepts `GET /v1/{arena}`, `POST /v1/{arena}` with `{code,key}`, and `POST /v1/{arena}/remove` with `{key}`. Device keys are 16 random bytes encoded in hex. The service stores a derived ID and rejects duplicate input tapes on the same course and fighter. Validation checks physics and the finish, but cannot distinguish automated gameplay from a human climb. Nicknames are display labels and may repeat.
+
+`season.js` defines the weekly boundaries and route seeds. Append `/weekly` to an arena endpoint for its current weekly board. GET also returns `week` (Monday UTC in milliseconds) and `now` for the countdown. Include `week` in weekly submission and removal bodies. Use `POST /v1/{arena}/weekly/remove` for withdrawal. The first weekly write or `POST /v1/rewards` with `{key}` after a reset atomically records podium places for all four arenas and clears the old weekly replays. Only the derived ID, arena, week and place are kept for each podium. The rewards response lists the most recent win for each collectible.
 
 ### Offline updates
 

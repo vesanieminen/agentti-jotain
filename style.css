@@ -569,7 +569,10 @@ h1{font-size:clamp(31px,6.6cqh,76px);letter-spacing:.01em;text-shadow:.05em .07e
 @container arena (max-aspect-ratio:1/1){
   .lavaTools{gap:.65cqw}
   .lavaTools .smallBtn,.lavaTools .square{min-width:9cqw;padding:0 .35em}
-  .lavaTools .trophyBtn span,.lavaTools .pick span{display:none}
+  .lavaTools .trophyBtn span{display:none}
+  .bottomrow [data-do=pad] span{position:absolute;clip-path:inset(50%);width:1px;overflow:hidden}
+  .bottomrow [data-do=pad]{gap:.24em;padding:0 .36em;font-size:min(4.2cqw,2.3cqh)}
+  .bottomrow [data-do=pad] svg:first-of-type{width:1.15em;height:1.15em}
   .lavaTools .trophyBtn svg{font-size:1.28em}
 }
 @container arena (max-width:420px) and (orientation:portrait){
@@ -588,4 +591,116 @@ h1{font-size:clamp(31px,6.6cqh,76px);letter-spacing:.01em;text-shadow:.05em .07e
 @container arena (max-height:520px) and (orientation:landscape){
   .lavaSetup .cast .candidate canvas{height:clamp(50px,100cqh - 193px - var(--safe-b) - var(--safe-t),36cqh)}
   .rivalExit{min-height:28px;font-size:13px}
+}
+
+/* Weekly seasons */
+.raceTab[data-do=weekly] svg,.rewardBtn,.postWeekly svg{color:#ffdc75}
+.raceTab[data-do=weekly][aria-pressed=true]{background:linear-gradient(#fff8ba 0 7%,#ffdf67 7%,#f89a1d);box-shadow:inset 0 -3px #be5d0e}
+.raceTab[data-do=weekly][aria-pressed=true] svg{color:#4d210f}
+.rewardBtn:before,.postWeekly:before{background:#ffbc46}
+.rewardBtn:after,.postWeekly:after{background:linear-gradient(115deg,#512a37,#191532)}
+.rewardBtn.ready svg{filter:drop-shadow(0 0 5px #ffae00)}
+.rewardBtn.ready span:after{content:"!";display:inline-block;margin-left:.45em;color:#221227;background:#ffd04b;padding:.08em .35em}
+.seasonMenu,.timeLeft{display:flex;align-items:center}
+.seasonMenu{margin-top:var(--space);gap:clamp(7px,2.1cqw,26px)}
+.seasonMenu .rewardBtn{margin-left:auto;font-size:clamp(14px,2.5cqh,24px);min-height:2em}
+.seasonMenu .raceTab{font-size:clamp(15px,2.5cqh,22px)}
+.seasonMenu .raceTab[data-do=lifetime][aria-pressed=true]{background:#88edff;box-shadow:inset 0 -3px #478cca}
+.timeLeft{color:#c6d3ff;gap:.45em;font-size:clamp(13px,2.2cqh,20px)}
+.timeLeft b{color:#ffdf88;font:1.28em Torque;text-transform:uppercase}
+.timeLeft svg,.weeklyScore .racer{color:#ffdf88}
+.weeklyScore{border-bottom-color:#ffbf56}
+.weeklyScore [data-do=playSolo] svg{color:#ff7f46}
+.weeklyScore .iconShare{width:2.4em;padding:0}
+.vault{width:min(980px,100%);display:flex;flex-direction:column;flex:1 1 0;min-height:0;gap:clamp(7px,1.9cqh,19px);font-size:clamp(14px,2.4cqh,22px)}
+.vaultIntro{display:flex;gap:.9em;align-items:center;justify-content:center;text-align:left;color:#fff4d9}
+.vaultIntro svg{font-size:2.35em;color:#ffdd6d;filter:drop-shadow(0 3px #aa4a19)}
+.vaultIntro strong{display:block;color:#ffda77;font-weight:400;margin-top:.17em}
+.prizes{flex:1;display:grid;grid-template-columns:1.35fr repeat(3,1fr);grid-template-rows:auto repeat(4,1fr);gap:clamp(5px,1.1cqh,15px)}
+.prizes>*{min-width:0;min-height:0;display:flex;align-items:center;justify-content:center}
+.m1{--metal:#ffdd67}.m2{--metal:#cfdeff}.m3{--metal:#ffa276}
+.metal,.tally,.venue{font:1.32em Torque;text-transform:uppercase}
+.metal{gap:.42em;color:var(--metal)}
+.tally{color:#8bf7ff;font-family:Road;font-size:1.13em}
+.venue,.prize{position:relative;overflow:hidden;isolation:isolate;clip-path:var(--edge)}
+.venue{font-size:clamp(19px,min(3.1cqw,4.5cqh),42px);text-shadow:1px 3px #090623;padding:0 .35em;text-align:center}
+.venue img,.venue:after{position:absolute;inset:0;height:100%;width:100%;object-fit:cover;z-index:-1}
+.venue:after{content:'';background:linear-gradient(90deg,#090f33cd,#17153761);box-shadow:inset 0 -3px #748fc2}
+.prize{background:linear-gradient(115deg,#263259cd,#101332ed);gap:0;flex-direction:column;color:#c3ceea;box-shadow:inset 0 0 0 1px #505b8a}
+.prize canvas{width:auto;height:clamp(25px,min(8cqh,8.5cqw),83px);image-rendering:pixelated}
+.prize span{display:flex;align-items:center;gap:.35em;font-size:1em}
+.prize:not(.earned) canvas{opacity:.79}
+.prize.earned{box-shadow:inset 0 0 0 2px var(--metal);color:var(--metal);background:radial-gradient(ellipse at 50% 27%,#774567,#19112d 78%)}
+.prize[aria-pressed=true]{color:#79ffef;box-shadow:inset 0 0 0 3px currentColor;background:linear-gradient(105deg,#16465a,#101934)}
+.prize:is(:focus-visible,.pad-focus,:hover){filter:brightness(1.3);box-shadow:inset 0 0 0 3px white}
+.vault [role=status]{background:#091532de;text-align:center;color:#a0f4ff;padding:.65em .5em;clip-path:var(--edge)}
+@container arena (max-aspect-ratio:1/1){
+  .lavaSetup .rulebar{gap:1cqw}
+  .lavaSetup .raceTab{font-size:min(3.9cqw,2.35cqh);padding:0 .56em}
+  .lavaSetup .rulebar .raceTab{gap:.2em;padding:0 .36em}
+  .lavaSetup .rulebar .pick,.lavaSetup .rulebar:lang(fi) .pick{font-size:3.47cqw;gap:.25em;padding:0 .38em}
+  .lavaSetup .rulebar .rivalExit{font-size:3.46cqw;padding:0 .45em}
+  .lavaSetup .rulebar .rivalExit svg{display:none}
+  .seasonMenu{gap:1.5cqw}
+  .seasonMenu .rewardBtn{font-size:3.9cqw;min-height:2.3em;padding:0 .45em}
+  .timeLeft{gap:.23em;font-size:3.2cqw}
+  .timeLeft span{display:none}
+  .vault{font-size:clamp(13px,3.8cqw,21px)}
+  .vaultIntro{gap:.45em}
+  .prizes{gap:1.2cqw;grid-template-columns:1.43fr repeat(3,1fr)}
+  .metal{gap:.23em;font-size:1.08em}
+  .metal svg{display:none}
+  .prize span{font-size:.92em;gap:.18em}
+  .prize canvas{height:auto;width:98%}
+  .venue{font-size:4.15cqw}
+  .weeklyScore .iconShare{padding:0}
+}
+@container arena (max-width:420px) and (orientation:portrait){
+  .weeklyScore:has(.square){grid-template-columns:1fr auto auto}
+  .weeklyScore:has(.square) .racer{grid-column:span 2}
+  .weeklyScore:has(.square) .trophyBtn{grid-column:span 1}
+  .weeklyScore:not(:has(.square)) [data-do=playSolo] span{display:none}
+  .ownScore.weeklyScore:not(:has(.square)) .racer small{font-size:.64em}
+  .weeklyScore:not(:has(.square)) .trophyBtn{font-size:.74em}
+}
+@container arena (max-height:520px) and (orientation:landscape){
+  .seasonMenu .raceTab{font-size:clamp(13px,4.1cqh,17px)}
+  .seasonMenu .rewardBtn{font-size:14px}
+  .seasonMenu .raceTabs{padding:2px}
+  .timeLeft{font-size:12px}
+  .leaderboard{--space:1.15cqh}
+  .scoreTab{height:11cqh}
+  .vault{font-size:clamp(12px,3.75cqh,16px);gap:1.3cqh}
+  .vaultIntro svg{font-size:1.8em}
+  .prizes{gap:1cqh}
+  .prize{flex-direction:row;gap:1cqw}
+  .prize canvas{height:min(9.4cqh,6.4cqw)}
+  .prize span{font-size:1.02em}
+  .metal,.tally{font-size:1.2em}
+  .vault [role=status]{padding:.4em}
+  .vaultIntro p{text-align:center}
+  .vaultIntro strong{margin:0}
+  .venue{font-size:min(4.65cqh,2.95cqw)}
+  .soloStatus:has(.rewardBtn){font-size:clamp(11px,1.8cqw,3.55cqh)}
+}
+@container arena (max-height:310px) and (orientation:landscape){
+  .seasonMenu .rewardBtn{min-height:24px}
+  .prize span{font-size:11px}
+  .prize:not(.earned) span{font-size:0}
+  .prize:not(.earned) span svg{font-size:11px}
+  .prize canvas{height:10cqh}
+  .metal,.tally{font-size:13px}
+  .venue{font-size:14px}
+  .vault [role=status]{padding:.25em}
+}
+@container arena (max-width:950px){
+  .candidate[aria-pressed=true]:has(canvas[data-regalia]) .castTag{font-size:0;padding:4px 9px 4px 5px}
+  .candidate[aria-pressed=true]:has(canvas[data-regalia]) .castTag svg{font-size:14px}
+}
+@container arena (max-width:420px) and (orientation:portrait){
+  .seasonMenu:lang(fi) .raceTab{font-size:3.58cqw;padding:0 .4em}
+  .timeLeft{white-space:nowrap;font-size:3.02cqw}
+  .timeLeft:lang(fi) svg{display:none}
+  .prize span{font-size:.84em}
+  .resultActions:has(.postWeekly) .smallBtn{font-size:3.75cqw;padding:0 .42em}
 }

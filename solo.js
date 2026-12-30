@@ -18,29 +18,33 @@
   }
 
   // Increment the replay version if solo physics or route generation changes.
-  const key=id=>'vaista.solo.v1.'+id;
+  const key=(id,week)=>'vaista.solo.v1.'+(week?'weekly.':'')+id;
   const memory=new Map();
   const valid=run=>run && Number.isSafeInteger(run.peak) && run.peak>0 &&
     Number.isSafeInteger(run.seed) && ['artio','agent','kipina','karhu'].includes(run.kind) &&
     typeof run.tape==='string' && /^[\x40-\xcf]+$/.test(run.tape);
   class SoloRun {
     static unpack(code){return unpack(code)}
-    static best(id){
-      let run=memory.get(id);
+    static best(id,week=0){
+      const slot=key(id,week);
+      let run=memory.get(slot);
+      if(week&&run?.week!==week)run=undefined;
       try{
-        const saved=JSON.parse(localStorage.getItem(key(id)));
-        if(valid(saved)&&(!run||saved.peak>run.peak)){
-          memory.set(id,saved);
+        const saved=JSON.parse(localStorage.getItem(slot));
+        if(valid(saved)&&(!week||saved.week===week&&saved.seed===Season.seed(id,week))&&
+           (!run||saved.peak>run.peak||week&&saved.peak===run.peak&&saved.tape.length<run.tape.length)){
+          memory.set(slot,saved);
           run=saved;
         }
       }catch{} // A blocked or full store still supports in-session races.
       return run;
     }
 
-    constructor(game,showGhost=true,rival=null){
+    constructor(game,showGhost=true,rival=null,week=0){
       this.id=game.stage.id;
+      this.week=week;
       this.rival=rival;
-      this.previous=rival||SoloRun.best(this.id);
+      this.previous=rival||SoloRun.best(this.id,week);
       this.tape='';
       this.beatenAt=0;
       const best=this.previous;
@@ -64,10 +68,22 @@
       this.finished=true;
       // Re-read in case a second tab set a higher score during this run.
       game.newRecord=p.bestHeight>(SoloRun.best(this.id)?.peak||0);
-      if(!game.newRecord)return;
       const run={kind:p.kind,seed:game.seed,peak:p.bestHeight,tape:this.tape};
-      memory.set(this.id,run);
-      try{localStorage.setItem(key(this.id),JSON.stringify(run))}
+      if(game.newRecord)this.save(run);
+      if(!this.week||!run.peak)return;
+      // Weekly attempts can set both records. An unfinished climb from the
+      // previous week never replaces the new week's record in another tab.
+      this.expired=this.week!==Season.current();
+      if(this.expired)return;
+      const old=SoloRun.best(this.id,this.week);
+      this.weeklyRecord=!old||run.peak>old.peak||run.peak===old.peak&&run.tape.length<old.tape.length;
+      if(this.weeklyRecord)this.save({...run,week:this.week});
+    }
+
+    save(run){
+      const slot=key(this.id,run.week);
+      memory.set(slot,run);
+      try{localStorage.setItem(slot,JSON.stringify(run))}
       catch{this.sessionOnly=true}
     }
   }

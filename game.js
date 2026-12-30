@@ -30,6 +30,10 @@
     document.documentElement.lang=prefs.lang;
   };
   const path={
+    pad:'M4 4h16v2h2v4h1v5h1v5h-5v-2h-2v-2H7v2H5v2H0v-5h1v-5h1V6h2zM6 7h2v2h2v2H8v2H6v-2H4V9h2zM14 10h2v2h-2zM17 7h2v2h-2z',
+    crown:'M1 4h3v3h3v3h2V7h1V4h1V2h2v2h1v3h1v3h2V7h3V4h3v6h-1v5h-1v2H3v-2H2v-5H1zm2 15h18v3H3z',
+    lock:'M4 10h2V5h2V3h8v2h2v5h2v12H4zm5 0h6V6H9zm2 3v5h2v-5z',
+    clock:'M6 2h12v2h2v2h2v12h-2v2h-2v2H6v-2H4v-2H2V6h2V4h2zm2 3v2H5v10h3v2h8v-2h3V7h-3V5zm3 2h2v5h4v2h-6z',
     trophy:'M5 2h14v2h4v7h-2v2h-4v2h-3v4h4v3H6v-3h4v-4H7v-2H3v-2H1V4h4zm0 5H3v3h2zm14 0v3h2V7z',
     share:'M15 2h7v7h-7V8l-6 3v2l6 3v-1h7v7h-7v-3l-7-4H2V9h6l7-4z',
     copy:'M3 2h13v3H6v12H3zm5 5h13v15H8zm3 3v9h7v-9z',
@@ -69,12 +73,14 @@
   const pick=(action,value,label='')=>'<button class="pick" data-do="'+action+'">'+(label?'<span>'+label+'</span>':'')+value+svg('next')+'</button>';
   const head=(label,help=false)=>'<div class="head">'+button('back',say('Back','Takaisin'),'smallBtn','back')+'<h1>'+label+'</h1>'+(help?button('help',say('Controls','Ohjaus'),'smallBtn','help'):'<div class="spacer"></div>')+'</div>';
   const layer=content=>'<section class="screen">'+content+'</section>';
-  let rival=null;
+  let rival=null,weekly=false,shownWeek=0;
+  const soloWeek=()=>solo()&&weekly?Season.current():0;
   const online=LavaOnline({ui,say,button,svg,layer,setPhase,renderUI,goSolo,heightText});
-  function goSolo(stage,run){
+  function goSolo(stage,run,week=0){
     if(lobby.mode!==3){setups.local=lobby;lobby=setups.lava}
     if(!solo())lobby.rivals=lobby.players.splice(1);
-    rival=run;prefs.stage=stage.id;prefs.lavaSolo=true;prefs.soloKind=lobby.players[0].kind;
+    weekly=!!week;rival=run;prefs.stage=stage.id;prefs.lavaSolo=true;prefs.lavaWeekly=weekly;
+    prefs.soloKind=lobby.players[0].kind;
     save();setPhase('local');
   }
   // Original block lettering. Reuse the silhouette for the extruded outline.
@@ -118,13 +124,13 @@
         '" width="'+(d.r-d.l)*180/(r-l)+'" height="'+(d.y?4:6)+'"/>').join('');
       return '<button class="arenaCard" data-do="stage'+i+'" aria-pressed="'+(s===arena())+'">'+
         '<img alt="" data-scene="'+s.id+'"><span>'+s.name+'</span>'+
-        (climbing?'<b>'+(solo()?svg('ghost')+heightText(SoloRun.best(s.id)?.peak||0):
+        (climbing?'<b>'+(solo()?svg(weekly?'crown':'ghost')+heightText(SoloRun.best(s.id,soloWeek())?.peak||0):
           svg('flame')+(prefs.records?.[s.id]||0)+' m')+'</b>':
           '<svg aria-hidden="true" viewBox="-4 0 188 68">'+map+'</svg>')+'</button>';
     }).join('');
     return layer(head(say('Choose arena','Valitse kenttä'))+
       '<div class="arenaGrid">'+cards+'</div><div class="arenaRules">'+(climbing?'':limit())+
-      '<span>'+svg('flame')+(climbing?solo()?say('Solo · Best height per arena','Yksinpeli · Kenttäennätykset'):
+      '<span>'+svg('flame')+(climbing?solo()?weekly?say('Weekly best per arena','Viikon kenttäennätykset'):say('Solo · Best height per arena','Yksinpeli · Kenttäennätykset'):
         say('Endless climb · Best height per arena','Loputon nousu · Kenttäennätykset'):
         say('Lava rises when time runs out.','Laava nousee ajan päätyttyä.'))+'</span></div>');
   }
@@ -132,7 +138,7 @@
   const cpuName=()=>[say('Easy','Helppo'),say('Normal','Normaali'),say('Hard','Vaikea')][lobby.difficulty];
   const humanCount=ps=>ps.filter(p=>!p.cpu).length;
   const pid=(p,ps)=>ps.slice(0,ps.indexOf(p)+1).filter(u=>!u.cpu).length;
-  const padStart=n=>prefs.pad?Math.min(n,prefs.pad)-1:Controls.padCount()>=n||n===1?0:1;
+  const padStart=n=>Controls.padStart(n,prefs.pad);
   const variant=(p,ps)=>ps.slice(0,ps.indexOf(p)).filter(q=>q.kind===p.kind).length;
   function controlsFor(i,n){
     const labels=lobby.mode===3?['A D · ↑ '+say('Space','Väli'),'← → · ↑ M','1 3 · ↑ Z','Num 4 6 · ↑ 0']:
@@ -163,23 +169,28 @@
   function lavaControls(){
     const single=solo(),on=prefs.ghost!==false;
     const tab=(cmd,text,active,icon)=>'<button class="raceTab" data-do="'+cmd+'" aria-pressed="'+active+'">'+svg(icon)+text+'</button>';
-    return '<div class="raceTabs">'+tab('solo',say('Solo','Yksin'),single,'ghost')+
+    return '<div class="raceTabs">'+tab('solo',say('Solo','Yksin'),single&&!weekly,'ghost')+
+      tab('weekly',say('Weekly','Viikko'),single&&weekly,'crown')+
       tab('versus',say('Versus','Kisa'),!single,'friends')+'</div>'+
       (rival?button('leaveRace',say('Exit race','Lopeta kisa'),'smallBtn rivalExit','back'):
         single?'<button class="pick ghostSwitch" data-do="ghost" aria-pressed="'+on+'">'+say('Ghost','Haamu')+
         '<b>'+(on?say('On','Päällä'):say('Off','Pois'))+'</b></button>':pick('difficulty',cpuName(),'CPU'));
   }
   function soloLobby(content){
-    const record=SoloRun.best(arena().id);
+    shownWeek=soloWeek();
+    const record=SoloRun.best(arena().id,shownWeek);
     const status=rival?
       '<strong class="rivalGoal">'+svg('ghost')+rival.name+' · '+say('Beat ','Ylitä ')+heightText(rival.peak)+'</strong>'+
       View.names[rival.kind]+' · '+(rival.tape.length/60).toFixed(1)+' s':
       record?
-      '<strong>'+svg('ghost')+say('Best','Ennätys')+' '+heightText(record.peak)+' · '+View.names[record.kind]+'</strong>'+
-      (prefs.ghost===false?say('Ghost hidden','Haamu piilotettu'):say('Race your best run','Kisaa ennätystäsi vastaan')):
+      '<strong>'+svg(weekly?'crown':'ghost')+(weekly?say('This week','Viikon paras'):say('Best','Ennätys'))+' '+heightText(record.peak)+' · '+View.names[record.kind]+'</strong>'+
+      (prefs.ghost===false?say('Ghost hidden','Haamu piilotettu'):weekly?'':say('Race your best run','Kisaa ennätystäsi vastaan')):
+      weekly?say('Same course for everyone. Post a top 3 score to win a crown.','Kaikille sama reitti. Julkaise tulos ja yllä kolmen parhaan joukkoon voittaaksesi kruunun.'):
       say('Climb as high as you can. Your best run becomes your ghost.','Kiipeä niin korkealle kuin pystyt. Ennätyksesi tallentuu haamuksi.');
     return layer(content+fighterCards(lobby.players[0].kind)+
-      '<div class="subline soloStatus">'+status+(record&&!rival?online.buttonShare():'')+'</div>'+
+      '<div class="subline soloStatus">'+status+
+      (weekly||record&&!rival?'<div class="hbox">'+(record&&!rival?online.buttonShare():'')+
+        (weekly?online.buttonRewards():'')+'</div>':'')+'</div>'+
       '<div class="bottomrow soloBottom">'+online.buttonBoard()+arenaButton()+
       (rival?button('fight',say('Race!','Kisaa!'),'major raceNow','ghost'):
         button('fight',say('Climb!','Kiipeä!'),'major hot','flame'))+'</div>');
@@ -187,7 +198,7 @@
   function choose(){
     const {players,mode,stocks}=lobby;
     const climb=mode===3;
-    let content=head(rival?say('Ghost challenge','Haamuhaaste'):climb?lavaName():say('Local play','Lähipeli'),true)+'<div class="rulebar">'+
+    let content=head(rival?say('Ghost challenge','Haamuhaaste'):weekly?say('Weekly Lava','Viikkolaava'):climb?lavaName():say('Local play','Lähipeli'),true)+'<div class="rulebar">'+
       pick('mode',modeName(),say('Mode','Pelimuoto'))+
       (climb?lavaControls():pick('stocks',stocks,say('Lives','Henget'))+limit()+pick('difficulty',cpuName(),'CPU'))+'</div>';
     if(solo())return soloLobby(content);
@@ -218,10 +229,10 @@
       say('Team up against two CPU fighters.','Taistelkaa yhdessä kahta tietokonevastustajaa vastaan.'),
       lavaRules()
     ][mode];
-    const note=showTouch()&&humanCount(players)>1?say('P1 uses touch. Connect gamepads or a keyboard for other players.','P1 pelaa kosketuksella. Muut käyttävät ohjaimia tai näppäimistöä.'):'';
     const pad=Controls.padCount()&&humanCount(players)>1;
+    const note=showTouch()&&!pad&&humanCount(players)>1?say('Touch controls P1. Press a gamepad button to connect.','Kosketus ohjaa pelaajaa 1. Yhdistä ohjain painamalla painiketta.'):'';
     const reset=say('Reset','Palauta');
-    const setup=pad?pick('pad','P'+(padStart(humanCount(players))+1),padText):
+    const setup=pad?pick('pad',svg('pad')+'P'+(padStart(humanCount(players))+1),padText):
       climb?sq('defaults',reset,'refresh'):button('defaults',reset,'smallBtn');
     content+='</div><div class="subline">'+desc+(note?'<br>'+note:'')+'</div>'+
       (climb&&record()?'<div class="peak lobbyBest">'+svg('flame')+say('Best','Ennätys')+' '+record()+' m</div>':'')+'<div class="bottomrow">'+
@@ -239,6 +250,8 @@
         '<strong>Laava.</strong> Pidä hyppyä pohjassa ja hyppää uudelleen ilmassa. Siniset jouset lennättävät korkealle. Pudota muut kiihtyvään laavaan. Yksi osuma pudottaa pelistä. Viimeinen elossa voittaa. Tasatilanteessa korkein hyppy ratkaisee.')+'</p>'+
       '<p>'+say('<strong>Lava · Solo.</strong> Pick a fighter and climb alone. Each arena remembers your best solo climb here. Race the blue ghost on the same route. The gold line marks your record, and the gap compares your peak with the ghost at the same time. Turn Ghost off to hide the replay and keep recording.',
         '<strong>Laava · Yksin.</strong> Valitse hahmo ja kiipeä yksin. Jokaisen kentän paras nousu tallentuu tälle laitteelle. Kisaa sinistä haamua vastaan samalla reitillä. Kultaviiva näyttää ennätyksesi. Erotus vertaa sinun ja haamun korkeimpia kohtia samalla hetkellä. Voit piilottaa haamun menettämättä tallennusta.')+'</p>'+
+      '<p>'+say('<strong>Weekly Lava.</strong> Everyone gets the same route in each arena. Use Post best before Monday 00:00 UTC. The top three in each arena earn a crown and trail. Open Rewards in this browser to collect and equip them for P1. Post separately on the all-time board.',
+        '<strong>Viikkolaava.</strong> Reitti on kaikille sama. Julkaise viikon paras tulos ennen maanantaita klo 00.00 UTC. Joka kentän kolme parasta saavat kruunun ja vanan. Valitse Palkinnot tässä selaimessa ja ota palkinto käyttöön pelaajalle 1. Julkaise kaikkien aikojen tulos erikseen.')+'</p>'+
       '<p>'+say('<strong>Ghost races.</strong> Open Leaderboard to post a solo best or race a pink ghost on its route. Climb past the flag to win. Challenge makes a link to your best run without posting it.',
         '<strong>Haamukisat.</strong> Julkaise yksinpelin ennätys tulostaululla tai kisaa pinkkiä haamua vastaan sen reitillä. Voitat kiipeämällä lipun yli. Haasta-painike luo linkin ennätykseesi ilman julkaisua.')+'</p>'+
       '<p>'+say('<strong>Overtime in other modes.</strong> Lava rises when time runs out. Each burn adds 18% damage and launches you higher.','<strong>Muiden pelimuotojen jatkoaika.</strong> Ajan päätyttyä laava nousee. Jokainen osuma laavaan lisää vahinkoa 18 % ja lennättää sinut korkeammalle.')+'</p>'+
@@ -250,8 +263,8 @@
         say('Special','Erikois'),'G','K','C','Num 2',
         say('Dodge','Väistö'),'H','L','V','Num 3'
       ].map((v,i)=>i%5===0?'<b>'+v+'</b>':'<span>'+v+'</span>').join('')+'</div>'+
-      '<p>'+say('<strong>Gamepad</strong> · Stick or D-pad to move, A to jump, X to attack, B for special, shoulder to dodge. Esc or Start pauses.','<strong>Ohjain</strong> · Liiku tatilla tai ristiohjaimella. A hyppää, X lyö, B tekee erikoisliikkeen. Väistä olkapainikkeella. Esc tai Start keskeyttää.')+'</p>'+
-      (showTouch()?'<p>'+say('Touch controls P1. Use gamepads or a keyboard for other players.','Kosketus ohjaa pelaajaa 1. Muut pelaavat ohjaimilla tai näppäimistöllä.')+'</p>':'')+
+      '<p>'+say('<strong>Gamepad</strong> · Press a button to connect. The first pad controls P1 by default. Change <strong>First pad</strong> in the multiplayer lobby to assign it to another player. Use the stick or D-pad to move, A or Y to jump, X to attack, B for special and a shoulder button to dodge. Esc or Start pauses.','<strong>Ohjain</strong> · Yhdistä painamalla painiketta. Ensimmäinen ohjain ohjaa oletuksena pelaajaa 1. Vaihda pelaajaa moninpelin aulassa kohdasta <strong>Ohjain 1</strong>. Liiku tatilla tai ristiohjaimella. A tai Y hyppää, X lyö ja B tekee erikoisliikkeen. Väistä olkapainikkeella. Esc tai Start keskeyttää.')+'</p>'+
+      (showTouch()?'<p>'+say('Touch controls P1. Choose P2 under First pad for a friend on a controller.','Kosketus ohjaa pelaajaa 1. Valitse kaverin ohjaimelle P2 kohdasta Ohjain 1.')+'</p>':'')+
       '</div><div class="helpGrid">'+
       '<div class="guide"><h3>K. Artio</h3><p>'+say('Swing the scythe to reflect bullets. Special spins. Attack with ↑ for a launcher or ↓ for a slam.','Heijasta luodit viikatteella. Erikoisliike pyöräyttää. Iske ylös tai alas suuntanapilla.')+'</p><p><strong>↑ + '+say('Special','Erikois')+'</strong> '+say('hooks the ledge from below.','tarttuu reunaan alhaalta.')+'</p></div>'+
       '<div class="guide" style="border-color:var(--ice)"><h3 style="color:var(--ice)">Agentti Jotain</h3><p>'+say('Fire two shots per burst. Special punches and kicks. ↑ + Attack uppercuts. ↓ + Special smoke dashes.','Ammu kaksi luotia. Erikoisliike lyö ja potkaisee. ↑ + isku lyö ylös. ↓ + erikois tekee savusyöksyn.')+'</p><p><strong>↑ + '+say('Special','Erikois')+'</strong> '+say('fires down to boost you up.','ampuu alas ja nostaa sinua.')+'</p></div>'+
@@ -310,12 +323,15 @@
       button('title',say('Main menu','Päävalikko'),'smallBtn','back')+'</div>');
   }
   function soloResults(){
-    const p=game.players[0],best=SoloRun.best(game.stage.id);
+    const p=game.players[0],best=SoloRun.best(game.stage.id,game.run.week);
     const goal=game.run.rival;
     const label=goal?(p.bestHeight>goal.peak?say('Ghost beaten!','Haamu voitettu!'):
       p.bestHeight===goal.peak?say('Tie!','Tasapeli!'):say('Ghost wins','Haamu voitti')):
+      game.run.week?(game.run.weeklyRecord?say('Weekly best!','Viikon paras!'):say('Weekly Lava','Viikkolaava')):
       game.newRecord?say('New best!','Uusi ennätys!'):say('Solo climb','Yksinpeli');
     const note=game.run.sessionOnly?say('Storage unavailable · Ghost saved for this session','Tallennustila ei käytössä · Haamu säilyy tämän istunnon'):
+      game.run.expired?say('Week closed','Viikko päättyi'):
+      game.run.week&&best?say('Weekly best','Viikon paras')+' '+heightText(best.peak):
       game.newRecord?(goal?say('New best!','Uusi ennätys!'):say('Ghost saved','Haamu tallennettu')):best?say('Best','Ennätys')+' '+heightText(best.peak):say('Jump to set a record','Hyppää ja tee ennätys');
     return layer('<div class="stack soloResults"><h3>'+arena().name+' · '+label+'</h3>'+
       '<h1>'+heightText(p.bestHeight)+'</h1>'+
@@ -324,7 +340,10 @@
       '<div class="resultNote">'+svg('ghost')+note+'<span>'+(game.tick/60).toFixed(1)+' s</span></div>'+
       '<div class="hbox">'+major('restart',say('Retry','Uudelleen'),'quick')+
       major('local',lavaName(),'flame',true)+'</div><div class="hbox resultActions">'+
-      sq('title',say('Main menu','Päävalikko'),'back')+online.buttonBoard()+(best?online.buttonShare():'')+'</div></div>');
+      sq('title',say('Main menu','Päävalikko'),'back')+online.buttonBoard()+
+      (best&&game.run.week&&!game.run.expired?sq('shareBest',say('Challenge','Haasta'),'share')+
+        button('postWeekly',say('Post best','Julkaise'),'smallBtn postWeekly','crown'):
+        best?online.buttonShare():'')+'</div></div>');
   }
   function raceResults(){
     const time=p=>p.fellAt??game.tick;
@@ -349,6 +368,12 @@
     }else{
       ui.innerHTML=({title,local:choose,picker,arenas,help,settings,install,pause,end,online:online.render})[phase]();
       if(phase==='online')online.decorate();
+      const worn=online.equipped();
+      if(worn){
+        const previews=phase==='picker'&&slot===0||phase==='local'&&solo()?'.candidate canvas':
+          phase==='local'?'[data-do=cast0] canvas':phase==='end'&&game.solo?'.winners canvas':null;
+        if(previews)for(const card of ui.querySelectorAll(previews))card.dataset.regalia=worn.stage+'-'+worn.place;
+      }
       for(const img of ui.querySelectorAll('[data-scene]')){
         img.src=assetURL(Stages.find(s=>s.id===img.dataset.scene).art);
       }
@@ -394,7 +419,7 @@
     focusUI(hit||el);SFX.play('move');
   }
   function setPhase(name,newMatch=false){
-    if(name==='title')rival=null;
+    if(name==='title'){rival=null;weekly=false}
     if(name==='title'||name==='local'){
       if(game?.lavaMode)SFX.climb(false);
       game=null;outro=intro=0;t=0;View.reset();
@@ -411,9 +436,12 @@
     config=opts;
     const single=opts.mode===3&&opts.players.length===1;
     // Pin solo retries to the recorded route. Versus still rolls a new one.
-    const seed=single?(opts.rival?.seed??SoloRun.best(opts.stage)?.seed):undefined;
+    let week=single&&opts.weekly?Season.current():0;
+    if(week&&opts.rival&&opts.rival.seed!==Season.seed(opts.stage,week))week=0;
+    const seed=single?(opts.rival?.seed??(week?Season.seed(opts.stage,week):SoloRun.best(opts.stage)?.seed)):undefined;
     game=new Arena({...opts,seed});
-    if(game.solo)game.run=new SoloRun(game,prefs.ghost!==false,opts.rival);
+    game.regalia=online.equipped();
+    if(game.solo)game.run=new SoloRun(game,prefs.ghost!==false,opts.rival,week);
     if(game.lavaMode)SFX.climb(true);
     game.players.forEach(p=>{
       p.startStocks=p.stocks;
@@ -435,7 +463,7 @@
         players.push({id:players.length,kind,cpu:true,team:1,stocks:Math.max(1,Math.ceil(stocks*size/2))});
       }
     }
-    match({players,mode,stocks,difficulty:lobby.difficulty,stage:arena().id,seconds:lobby.seconds,rival:!quick&&solo()?rival:null});
+    match({players,mode,stocks,difficulty:lobby.difficulty,stage:arena().id,seconds:lobby.seconds,weekly,rival:!quick&&solo()?rival:null});
   }
   let installFrom;
   function back(){
@@ -457,8 +485,9 @@
     if(cmd==='back'||cmd==='pause'||cmd==='resume')return back();
     SFX.play(['quick','lava','fight','restart','local'].includes(cmd)?'confirm':'move');
     if(phase==='online')return online.action(cmd);
-    if(cmd==='board'||cmd==='shareBest')return online.open(cmd,phase,arena());
+    if(['board','shareBest','postWeekly','rewards'].includes(cmd))return online.open(cmd,phase,arena(),phase==='end'?game.run.week:soloWeek());
     if(['leaveRace','mode','versus','defaults'].includes(cmd))rival=null;
+    if(['mode','versus','defaults'].includes(cmd))weekly=false;
     const ps=lobby.players,i=+cmd.slice(-1);
     const add=cpu=>{if(ps.length<4)ps.push({kind:roster.find(kind=>!ps.some(p=>p.kind===kind)),cpu})};
     if(cmd==='quick')return start(true);
@@ -466,6 +495,7 @@
       // Remember the two rosters separately between matches.
       setups[lobby.mode===3?'lava':'local']=lobby;
       lobby=setups[cmd];
+      weekly=solo()&&!!prefs.lavaWeekly;
       return setPhase('local');
     }
     if(cmd==='fight')return start(false);
@@ -493,7 +523,9 @@
     if(cmd.startsWith('remove'))ps.splice(i,1);
     if(cmd.startsWith('source'))ps[i].cpu=!ps[i].cpu;
     switch(cmd){
-      case 'solo':
+      case 'solo':case 'weekly':
+        if(weekly!==(cmd==='weekly'))rival=null;
+        weekly=cmd==='weekly';
         if(!solo())lobby.rivals=ps.splice(1);
         break;
       case 'versus':
@@ -526,6 +558,7 @@
     }
     if(phase==='local'&&lobby.mode===3){
       prefs.lavaSolo=solo();
+      prefs.lavaWeekly=weekly;
       if(solo())prefs.soloKind=lobby.players[0].kind;
     }
     save();renderUI();
@@ -580,7 +613,7 @@
     if(outro){
       View.tick(game,true);
       if(++outro>60){
-        if(!game.solo||game.newRecord||game.run.beatenAt)SFX.play('win');
+        if(!game.solo||game.newRecord||game.run.weeklyRecord||game.run.beatenAt)SFX.play('win');
         setPhase('end');
       }
       return;
@@ -611,10 +644,6 @@
     if(Controls.padCount()!==lastCount){
       lastCount=Controls.padCount();
       if(phase==='local')renderUI();
-      else if(active){
-        const n=humanCount(game.players);
-        Controls.activate(true,showTouch(),n,padStart(n));
-      }
     }
     lag+=delta;
     while(lag>=1000/60){lag-=1000/60;step()}
@@ -622,6 +651,11 @@
       View.draw(game,{t,stage:arena(),previewLava:phase==='local'&&lobby.mode===3,touch:showTouch(),still:prefs.still,
         shakeOn:prefs.shake,teamMode:config?.mode===1||config?.mode===2,intro,outro,ended:active&&outro,lang:prefs.lang});
       painted=phase;
+    }
+    if(phase==='online')online.tick(prefs.still?0:Math.floor(now*.06));
+    if(phase==='local'&&weekly&&solo()&&shownWeek!==Season.current()){
+      if(rival&&rival.seed!==Season.seed(arena().id,Season.current()))weekly=false;
+      renderUI();
     }
     if(phase==='local'||phase==='picker'||phase==='end'){
       const clock=prefs.still?0:Math.floor(now*.06);

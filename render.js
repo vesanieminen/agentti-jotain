@@ -476,6 +476,7 @@
     }
     for(const p of game.players){
       if(p.respawn||!p.stocks)continue;
+      if(game.regalia&&p.id===0&&!p.cpu)Regalia.trail(particles,game.regalia,p,frame);
       if(boost[p.id]>0){
         boost[p.id]--;
         if(p.vy<0){
@@ -502,11 +503,16 @@
       if(p.action==='run'&&p.ground&&!(frame%5))scatter(p.x,p.y,3,water,2,.19,-p.dir*2,9);
     }
   }
-  function effects(){
+  function effects(still){
     for(const a of particles){
+      if(still&&a.glint)continue;
       const s=a.size*min(1,a.left*.18);
       c.globalAlpha=min(1,a.left*.18);
-      rect(a.x,a.y,s,s,a.color);
+      if(a.glint&&a.left>7&&a.left<15){
+        rect(a.x-s,a.y,3*s,s,a.color);
+        rect(a.x,a.y-s,s,3*s,a.color);
+        rect(a.x,a.y,s,s,white);
+      }else rect(a.x,a.y,s,s,a.color);
     }
     c.globalAlpha=1;
     for(const b of bursts){
@@ -537,12 +543,12 @@
   const tagScale=u=>clamp(.68*dpr/u,1,3.8);
   const tagY=p=>round(p.y)-(p.kind==='agent'?98:109);
   const tagWidth=p=>p.label.length>3?23:15;
-  function nameTag(p,teamMode,u,center=p.x){
+  function nameTag(p,teamMode,u,center,y){
     const tag=p.label;
     const col=teamMode?colors[p.team===0?0:1]:colors[p.id];
     const scale=tagScale(u),width=tagWidth(p);
     const tip=clamp((p.x-center)/scale,5-width,width-5);
-    c.save();c.translate(round(center),tagY(p));c.scale(scale,scale);
+    c.save();c.translate(round(center),round(y));c.scale(scale,scale);
     path([-width,-20,width+4,-20,width,-5,tip+4,-5,tip,0,tip-5,-5,-width-3,-5],col);
     text(tag,0,-12,13,dark,'Torque');
     if(p.gun>0)rect(-width,-4,(1-p.gun/36)*2*width,2,white);
@@ -584,7 +590,7 @@
       c.font='15px Torque';
       half=clamp(Math.ceil(c.measureText(name).width/2)+8,29,66);
     }
-    const together=abs(p.x-x)<(half+21)*scale&&abs(p.y-y)<65;
+    const together=abs(p.x-x)<(half+(game.regalia?26:21))*scale&&abs(p.y-y)<65;
     if(y>ceiling){
       echo.clearRect(0,0,320,320);
       echo.save();echo.translate(160,205);
@@ -621,7 +627,7 @@
     text(name,-1,0,15,tint,'Torque','center',half*2-10);
     c.restore();
   }
-  function drawFighters(game,u,teamMode,intro){
+  function drawFighters(game,u,teamMode,intro,still,ceiling){
     // Several fighters can share a landing. Keep humans in front and spread
     // just the overlapping labels without moving anyone's collision box.
     const live=game.players.filter(p=>p.stocks&&!p.respawn);
@@ -629,8 +635,30 @@
     for(let i=live.length-1;i>=0;i--)if(!live[i].cpu)fighter(live[i],game.tick);
     const all=game.lavaMode||game.players.length>2||intro>0||game.players[0].kind===game.players[1]?.kind;
     const scale=tagScale(u),limit=W/(2*u)-30*scale;
-    const tags=live.filter(p=>all||p.shield).sort((a,b)=>a.x-b.x)
-      .map(p=>({p,x:p.x,y:tagY(p),w:(tagWidth(p)+3)*scale}));
+    // In a solo climb the crown doubles as the player marker. In a party
+    // the P1 label sits just above it and still participates in separation.
+    const wearer=game.regalia&&live.find(p=>p.id===0&&!p.cpu);
+    const size=min(1.42,scale);
+    if(wearer){
+      const y=tagY(wearer);
+      Regalia.crown(c,game.regalia,wearer.x,y,still?0:game.tick,size);
+      if(game.solo&&wearer.gun>0){
+        rect(wearer.x-15*size,y+size,30*size,4*size,dark);
+        rect(wearer.x-15*size,y+2*size,(1-wearer.gun/36)*30*size,2*size,white);
+      }
+    }
+    const tags=live.filter(p=>(all||p.shield)&&!(game.solo&&p===wearer))
+      .map(p=>{
+        let x=p.x,y=tagY(p);
+        const w=(tagWidth(p)+3)*scale;
+        if(p===wearer){
+          // On low landscape screens tuck the label beside the crown
+          // instead of letting it disappear behind the score display.
+          if(y-27*size-20*scale<ceiling)x+=(p.x<cam.x?1:-1)*(26*size+w);
+          else y-=27*size;
+        }
+        return {p,x,y,w};
+      }).sort((a,b)=>a.x-b.x);
     for(let pass=0;pass<6;pass++){
       let moved=false;
       for(let i=0;i<tags.length;i++)for(let j=i+1;j<tags.length;j++){
@@ -642,7 +670,7 @@
       }
       if(!moved)break;
     }
-    for(const {p,x} of tags)nameTag(p,teamMode,u,x);
+    for(const {p,x,y} of tags)nameTag(p,teamMode,u,x,y);
   }
   function hudLayout(n,touch,rival){
     const compact=n>2||portrait,top=touch||portrait;
@@ -800,9 +828,10 @@
         c.globalAlpha=.28*a.left/9;fighter(a.p,a.tick,true);
       }
       c.globalAlpha=1;
-      drawFighters(game,u,teamMode,intro);
+      const ceiling=(layout.top?layout.bottom+4*dpr:safe.top+H*.09);
+      drawFighters(game,u,teamMode,intro,still,(ceiling-dy)/u);
       for(const s of game.shots)if(s.ice)iceShard(s,still?0:t);else projectile(s.x,s.y,s.dir,s.reflected);
-      effects();
+      effects(still);
     }
     c.restore();
     if(!still&&stage.id==='pasila')rain(t,max(W,H*.93),true);
@@ -840,8 +869,15 @@
     const w=round(200*canvas.clientWidth/max(1,canvas.clientHeight));
     if(canvas.width!==w||canvas.height!==200){canvas.width=w;canvas.height=200;}
     ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,w,200);
-    ctx.translate(w/2-(kind==='artio'?12:0)*dir,175);ctx.scale(min(w/148,1.42),min(w/148,1.42));
+    const item=canvas.dataset.regalia;
+    const scale=min(w/148,item?1.26:1.42);
+    ctx.translate(w/2-(kind==='artio'?12:0)*dir,item?181:175);ctx.scale(scale,scale);
     Fighters.draw(ctx,{kind,variant:Number(canvas.dataset.variant)||0,frame:Math.floor(t),dir,action:win?'victory':'idle',ground:true},t);
+    if(item){
+      const [stage,place]=item.split('-');
+      const y=kind==='agent'?-92:kind==='karhu'?-109:-104;
+      Regalia.crown(ctx,{stage,place:+place},0,y,t);
+    }
   }
   window.View={load,draw,tick,reset,resize,model,names,colors,metres};
 })();

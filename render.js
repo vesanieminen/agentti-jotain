@@ -991,6 +991,30 @@
     text(s,1,7,80,dark,'Road','center',660);text(s,0,0,80,colour,'Road','center',660);
     c.restore();
   }
+  function introControls(game,fi){
+    const solo=game.solo||game.players.length===2&&game.players[1].cpu;
+    if(game.lavaMode&&!solo)return '';
+    // Seats count human players only. A pad reserved for a later player
+    // shouldn't replace keyboard instructions in a one-player match.
+    const seats=Controls.seats().slice(0,game.players.filter(p=>!p.cpu).length);
+    const first=seats.findIndex(index=>index!=null);
+    function buttons(index){
+      const layout=Controls.layout(index);
+      const keys=action=>layout[action].map(n=>Controls.buttonName(index,n).toUpperCase()).join('/');
+      const jump=keys('jump');
+      return [jump==='A/Y'?'A':jump,keys('attack'),keys('special'),keys('dodge'),keys('block')];
+    }
+    const pad=first>=0&&buttons(seats[first]);
+    if(game.lavaMode){
+      const jump=pad?pad[0]:fi?'VÄLI':'SPACE';
+      return jump+(fi?'   HYPPÄÄ KAHDESTI     •     SININEN TASO   SUPERHYPPY':'   DOUBLE JUMP     •     BLUE SPRINGS   SUPER JUMP');
+    }
+    if(!pad)return !solo?'':fi?'A D  LIIKU     VÄLI  HYPPY     F  ISKU     G  ERIKOIS     H  VÄISTÖ     R  TORJUNTA':
+      'A D   MOVE     SPACE   JUMP     F   ATTACK     G   SPECIAL     H   DODGE     R   BLOCK';
+    const targeted=first>0||seats.slice(1).some(i=>i!=null&&buttons(i).some((key,j)=>key!==pad[j]));
+    const labels=fi?['HYPPY','ISKU','ERIKOIS','VÄISTÖ','TORJUNTA']:['JUMP','ATTACK','SPECIAL','DODGE','BLOCK'];
+    return (targeted?'P'+(first+1)+'  ·  ':'')+pad.map((key,i)=>key+'  '+labels[i]).join('     ');
+  }
   function draw(game,opts){
     const {touch=false,still=false,teamMode=false,shakeOn=true,intro=0,ended=0,lang='en',t}=opts;
     // Only the opening and closing shutters expose the arena.
@@ -1044,18 +1068,12 @@
       if(flare>.009&&!still&&shakeOn){c.globalAlpha=flare;rect(0,0,W,H,'white');c.globalAlpha=1}
       hud(game,t,layout,teamMode,lang);
       if(intro>0){
-        const pad=Controls.joined()>0;
-        if(!touch&&(pad&&!game.lavaMode||game.solo||game.players[1]?.cpu&&game.players.length===2)){
+        const controls=!touch&&introControls(game,lang==='fi');
+        if(controls){
           c.save();
           const scale=min(W/770,H/445);
           c.translate(W/2,H*.735);c.scale(scale,scale);
           c.globalAlpha=min(1,intro/13);
-          const jump=pad?'A':lang==='fi'?'VÄLI':'SPACE';
-          const controls=game.lavaMode?jump+(lang==='fi'?'   HYPPÄÄ KAHDESTI     •     SININEN TASO   SUPERHYPPY':'   DOUBLE JUMP     •     BLUE SPRINGS   SUPER JUMP'):
-            pad?(lang==='fi'?'A  HYPPY     X  ISKU     B  ERIKOIS     LB/RB  VÄISTÖ     LT/RT  TORJUNTA':
-              'A  JUMP     X  ATTACK     B  SPECIAL     LB/RB  DODGE     LT/RT  BLOCK'):
-            lang==='fi'?'A D  LIIKU     VÄLI  HYPPY     F  ISKU     G  ERIKOIS     H  VÄISTÖ     R  TORJUNTA':
-            'A D   MOVE     SPACE   JUMP     F   ATTACK     G   SPECIAL     H   DODGE     R   BLOCK';
           path([-250,14,-241,-14,250,-14,241,14],dark);
           text(controls,0,1,16,white,'Torque','center',458);
           c.restore();

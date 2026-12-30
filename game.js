@@ -145,7 +145,7 @@
   const pid=(p,ps)=>ps.slice(0,ps.indexOf(p)+1).filter(u=>!u.cpu).length;
   const padAccess=()=>'<a class="padAccess" href="https://vesanieminen.github.io/agentti-jotain/" target="_blank" rel="noopener">'+
     svg('pad')+say('Gamepad unavailable here. Open game in a new tab ↗','Ohjain ei ole käytössä täällä. Avaa peli uuteen välilehteen ↗')+'</a>';
-  const setup=GamepadSetup({ui,say,button,svg,layer,padAccess,back});
+  const setup=GamepadSetup({ui,say,button,svg,layer,padAccess,back,menu,focusUI});
   function padGuide(){
     return '<div class="padGuide">'+svg('pad')+'<b>'+svg('prev')+svg('next')+'</b><span>'+say('Fighter','Hahmo')+
       '</span><b>A</b><span>'+say('Roster','Hahmot')+'</span><b>↑ ↓</b><span>'+say('Menu','Valikko')+'</span><b>START</b><span>'+
@@ -309,8 +309,10 @@
         say('Dodge','Väistö'),'H','L','V','Num 3',
         say('Block','Torjunta'),'R','U','B','Num .'
       ].map((v,i)=>i%5===0?'<b>'+v+'</b>':'<span>'+v+'</span>').join('')+'</div>'+
-      '<p>'+say('<strong>Gamepad.</strong> Open <strong>Gamepads</strong> to test controls and assign P1–P4. In Auto, the first active pad gets P1. Press View/Select in the lobby to claim P1 again. Use the stick or D-pad to move, A or Y to jump, X to attack and B for Special. Hold LT/RT to block. Tap LB/RB to dodge. Esc or Start pauses.',
-        '<strong>Ohjain.</strong> Testaa painikkeet ja valitse pelaaja (P1–P4) kohdasta <strong>Ohjaimet</strong>. Automaattitilassa ensimmäisenä käytetty ohjain saa paikan P1. Ota P1 takaisin painamalla aulassa View/Select. Liiku tatilla tai ristiohjaimella. A tai Y hyppää, X lyö ja B tekee erikoisliikkeen. Torju pitämällä LT/RT pohjassa. Väistä painamalla LB/RB. Esc tai Start keskeyttää.')+'</p>'+
+      '<p>'+say('<strong>Gamepad.</strong> Open <strong>Gamepads</strong> to test controls and assign P1–P4. In Auto, the first active pad gets P1. Press View/Select in the lobby to claim P1 again. By default, use the stick or D-pad to move, A or Y to jump, X to attack and B for Special. Hold LT/RT to block. Tap LB/RB to dodge. Esc or Start pauses.',
+        '<strong>Ohjain.</strong> Testaa painikkeet ja valitse pelaaja (P1–P4) kohdasta <strong>Ohjaimet</strong>. Automaattitilassa ensimmäisenä käytetty ohjain saa paikan P1. Ota P1 takaisin painamalla aulassa View/Select. Oletuksena liikut tatilla tai ristiohjaimella. A tai Y hyppää, X lyö ja B tekee erikoisliikkeen. Torju pitämällä LT/RT pohjassa. Väistä painamalla LB/RB. Esc tai Start keskeyttää.')+'</p>'+
+      '<p>'+say('<strong>Remap</strong> changes match controls for one pad. Select a binding and press the new button. Changes save automatically in this browser. Menu controls stay the same.',
+        '<strong>Muokkaa</strong> vaihtaa yhden ohjaimen pelipainikkeita. Valitse toiminto ja paina uutta painiketta. Muutokset tallentuvat selaimeen automaattisesti. Valikkojen ohjaus ei muutu.')+'</p>'+
       (Controls.unavailable()?padAccess():'')+
       (showTouch()?'<p>'+say('Touch controls P1. Choose P2 under Gamepads for a friend on a controller.','Kosketus ohjaa pelaajaa 1. Valitse kaverin ohjaimelle P2 kohdasta Ohjaimet.')+'</p>':'')+
       '</div>'+itemGuide()+'<div class="helpGrid">'+
@@ -453,7 +455,7 @@
     if(phase==='loading'||active)return;
     const list=[...ui.querySelectorAll('button,input')];
     const current=focused?.isConnected?focused:list.find(b=>b===document.activeElement);
-    const main=list.find(b=>b.classList.contains('major'))||list.find(b=>b.getAttribute('aria-pressed')==='true')||list.find(b=>b.tagName==='INPUT')||list[0];
+    const main=list.find(b=>b.classList.contains('major')||b.classList.contains('padBind'))||list.find(b=>b.getAttribute('aria-pressed')==='true')||list.find(b=>b.tagName==='INPUT')||list[0];
     if(!main)return;
     if(key==='ok'){
       const chosen=current||main;
@@ -482,7 +484,14 @@
       const [x2,y2]=pos(b);
       const dir=right?x2-x:left?x-x2:key==='up'?y-y2:y2-y;
       if(dir<3)return Infinity;
-      return dir+Math.abs(right||left?y2-y:x2-x)*2.1;
+      let cross=Math.abs(right||left?y2-y:x2-x);
+      if(el.classList.contains('padBind')&&b.classList.contains('padBind')){
+        // A wide binding occupies both columns. Moving down from either
+        // of the two jump buttons should land on the action just below.
+        if(right||left){if(cross>3)return Infinity}
+        else cross=Math.max(0,cross-b.offsetWidth/2);
+      }
+      return dir+cross*2.1;
     };
     const hit=list.filter(b=>score(b)<Infinity).sort((a,b)=>score(a)-score(b))[0];
     if(!hit&&phase==='help')ui.firstElementChild.scrollBy({top:key==='down'?150:-150,behavior:'smooth'});
@@ -539,7 +548,7 @@
   }
   let installFrom;
   function back(){
-    if(phase==='pads'){SFX.play('back');return setPhase(padFrom)}
+    if(phase==='pads'){SFX.play('back');if(!setup.back())setPhase(padFrom);return}
     if(phase==='online'){SFX.play('back');return online.back()}
     if(phase==='match'&&!outro){SFX.play('pause');setPhase('pause')}
     else if(phase==='pause'){SFX.play('resume');setPhase('match')}

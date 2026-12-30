@@ -51,6 +51,64 @@
     const pin=manual.get(index);
     return pin&&pin.id===states.get(index)?.id?pin.player:undefined;
   }
+  // Match layouts belong to controllers, independent of player assignment.
+  // The browser exposes an ID and a connection index, but no serial number.
+  const layoutKey='vaista.bindings.v1',layouts=new Map();
+  const defaults={jump:[0,3],attack:[2],special:[1],dodge:[4,5],block:[6,7],pause:[9],
+    up:[12],down:[13],left:[14],right:[15]};
+  const actions=Object.keys(defaults);
+  const names=['A','B','X','Y','LB','RB','LT','RT','Select','Start','L3','R3','↑','↓','←','→','Home'];
+  const identity=(index,id)=>JSON.stringify([index,id]);
+  let layoutsSaved=true;
+  function validLayout(map){
+    const seen=new Set();
+    return actions.every(action=>Array.isArray(map?.[action])&&map[action].length===defaults[action].length&&
+      map[action].every(n=>{
+        if(!Number.isInteger(n)||n<0||n>255||seen.has(n))return false;
+        seen.add(n);return true;
+      }));
+  }
+  try{
+    const saved=JSON.parse(localStorage.getItem(layoutKey)||'[]');
+    if(Array.isArray(saved))for(const item of saved){
+      if(Number.isInteger(item?.index)&&item.index>=0&&typeof item.id==='string'&&validLayout(item.layout)){
+        layouts.set(identity(item.index,item.id),item);
+      }
+    }
+  }catch{} // Remapping still works in memory when storage is disabled.
+  function layout(index){
+    const map=states.get(index)?.layout||defaults;
+    return Object.fromEntries(actions.map(k=>[k,map[k].slice()]));
+  }
+  function saveLayout(index,map){
+    const state=states.get(index);
+    if(!state)return false;
+    const id=state.id,key=identity(index,id);
+    const custom=actions.some(k=>map[k].some((n,i)=>n!==defaults[k][i]));
+    if(custom)layouts.set(key,{index,id,layout:map});
+    else layouts.delete(key);
+    state.layout=custom?map:defaults;
+    try{
+      localStorage.setItem(layoutKey,JSON.stringify([...layouts.values()]));
+      layoutsSaved=true;
+    }catch{layoutsSaved=false}
+    revision++;
+    return true;
+  }
+  function rebind(index,action,slot,button){
+    const state=states.get(index);
+    if(!state||!Object.hasOwn(defaults,action)||!Number.isInteger(slot)||slot<0||slot>=defaults[action].length||
+      !Number.isInteger(button)||button<0||button>255||state.device.buttons?.[button]==null)return false;
+    const map=layout(index),was=map[action][slot];
+    // Swapping leaves both actions playable and prevents accidental combos.
+    for(const k of actions){
+      const pos=map[k].indexOf(button);
+      if(pos!==-1)map[k][pos]=was;
+    }
+    map[action][slot]=button;
+    return saveLayout(index,map);
+  }
+  const buttonName=(index,n)=>states.get(index)?.device.mapping==='standard'&&names[n]||'B'+n;
   const isPlaying=index=>mapping.slice(0,humansPlaying).includes(index);
   function clear(){
     taps.clear();keys.clear();touchPads.clear();touchTaps.clear();
@@ -168,8 +226,8 @@
   function devices(){
     // Read raw values for the tester, before movement dead zones or digital
     // trigger thresholds. Avoid building these arrays during gameplay.
-    return Array.from(states,([index,{device:p,id}])=>({
-      index,id,standard:p.mapping==='standard',manual:preference(index),
+    return Array.from(states,([index,{device:p,id,layout}])=>({
+      index,id,standard:p.mapping==='standard',manual:preference(index),custom:layout!==defaults,
       buttons:Array.from(p.buttons||[],b=>{
         const v=Number(b?.value??b)||0;
         return Math.max(0,Math.min(1,v||Number(!!b?.pressed)));
@@ -181,9 +239,9 @@
     const b=p.buttons?.[n];
     return !!b?.pressed||(b?.value??b)>=.5;
   };
-  function axis(p,n,back,fwd){
-    if(pressed(p,back))return -1;
-    if(pressed(p,fwd))return 1;
+  function axis(p,n,back,fwd,blocked){
+    if(!blocked?.includes(back)&&pressed(p,back))return -1;
+    if(!blocked?.includes(fwd)&&pressed(p,fwd))return 1;
     const stick=p.axes?.[n]||0;
     if(Math.abs(stick)>.38)return Math.sign(stick);
     // Some unmapped USB controllers expose the D-pad as a second pair of axes.
@@ -219,30 +277,44 @@
     let reroute=changed,reclaim=false;
     const updated=new Map(),commands=[];
     for(const p of devices){
-      const old=same(p)?states.get(p.index):null,x=axis(p,0,14,15),y=axis(p,1,12,13);
+      const old=same(p)?states.get(p.index):null,id=String(p.id||'');
+      const layout=old?.layout||layouts.get(identity(p.index,id))?.layout||defaults;
+      // Menu navigation always uses the physical buttons, including inside
+      // setup. Only the match interprets the player's customized directions.
+      const mx=axis(p,0,14,15),my=axis(p,1,12,13);
       const menu={claim:pressed(p,8),start:pressed(p,9),ok:pressed(p,0),cancel:pressed(p,1),
         prev:pressed(p,4)||pressed(p,2),next:pressed(p,5)||pressed(p,3),
-        left:x<0,right:x>0,up:y<0,down:y>0};
-      const raw=[menu.ok||pressed(p,3),pressed(p,2),menu.cancel,
-        pressed(p,4)||pressed(p,5),pressed(p,6)||pressed(p,7)];
-      const state={device:p,id:String(p.id||''),menu,taps:old?.taps||new Set()};
+        left:mx<0,right:mx>0,up:my<0,down:my>0};
+      const raw=btnNames.map(action=>layout[action].some(n=>pressed(p,n)));
+      const pause=pressed(p,layout.pause[0]);
+      const state={device:p,id,layout,menu,pause,taps:old?.taps||new Set()};
       updated.set(p.index,state);
       // Start, View, B and every other input are safe to test. Wait for
       // release when leaving the tester so nothing spills into the game.
       if(testingPads||old?.testing){
-        state.testing=Object.values(menu).some(Boolean)||raw.some(Boolean);
+        state.testing=Object.values(menu).some(Boolean)||Array.from(p.buttons||[]).some((_,n)=>pressed(p,n));
       }
       if(testingPads||state.testing){
         state.x=state.y=0;state.held=btnNames.map(()=>false);
         state.suppressed=raw;state.taps.clear();
         continue;
       }
+      let x=mx,y=my;
+      if(layout!==defaults){
+        // Don't turn the button used to start/resume into a held direction.
+        state.blocked=gameActive?old?.blocked?.filter(n=>pressed(p,n)):
+          [layout.left[0],layout.right[0],layout.up[0],layout.down[0]].filter(n=>pressed(p,n));
+        if(gameActive){
+          x=axis(p,0,layout.left[0],layout.right[0],state.blocked);
+          y=axis(p,1,layout.up[0],layout.down[0],state.blocked);
+        }
+      }
       let key=Object.keys(menu).find(k=>menu[k]&&!old?.menu[k]);
       if(key==='claim'&&devices.some(d=>{
         const pin=manual.get(d.index);
         return pin&&pin.id===String(d.id||'')&&pin.player>=0;
       }))key=null;
-      if(key||raw.some(Boolean)){
+      if(key||raw.some(Boolean)||pause||gameActive&&(x||y)){
         if(!gameActive&&key==='claim'){
           claimed=[p.index,...claimed.filter(i=>i!==p.index)];
           reclaim=true;
@@ -251,7 +323,7 @@
         }
       }
       if(gameActive){
-        if(menu.start&&!old?.menu.start)commands.push({index:p.index,key:'start'});
+        if(pause&&!old?.pause)commands.push({index:p.index,key:'start'});
       }else if(key)commands.push({index:p.index,key});
       // A held picker, join or resume button must not attack on the first frame.
       const suppressed=raw.map((down,j)=>down&&(!gameActive||old?.suppressed[j]));
@@ -300,6 +372,7 @@
     return input;
   }
   window.Controls={setup,activate,poll,read,clear,resize,fadeNear,
+    layout,buttonName,rebind,resetLayout:index=>saveLayout(index,defaults),layoutsSaved:()=>layoutsSaved,
     testing:on=>{testingPads=on},devices,assign,autoAssign,seats:()=>mapping.slice(),
     revision:()=>revision,padNumber:index=>[...states.keys()].indexOf(index)+1,
     padCount:()=>states.size,joined:()=>mapping.filter(i=>i!=null).length,unavailable:()=>unavailable};

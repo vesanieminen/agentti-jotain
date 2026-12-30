@@ -59,14 +59,18 @@ In Free-for-all, Teams and Co-op, **lava starts rising** when the timer reaches 
 | 4 | Numpad 8, 4, 5, 6 | Num 0 | Num 1 | Num 2 | Num 3 | Num decimal |
 | Standard gamepad | Stick / D-pad | A or Y | X | B | LB / RB | LT / RT |
 
-Press Esc or Start to pause. On a shared keyboard some combinations can be limited by hardware key rollover. Audio begins after an interaction.
+Press Esc or the pad’s Pause button (Start by default) to pause. On a shared keyboard some combinations can be limited by hardware key rollover. Audio begins after an interaction.
 
 **Controller setup.** Open **Gamepads** on the title screen, in the lobby, in Settings or while paused. Connect a controller, focus the game and press a button to reveal it. Press any button or move a stick to identify a pad. The display shows buttons, both sticks and analog trigger pressure in real time. If an embedded browser blocks controllers, open [the game directly](https://vesanieminen.github.io/agentti-jotain/).
 
 - Select **P1–P4** in a controller’s row to assign it. Picking an occupied spot swaps the two pads. If the incoming pad has no player, the displaced pad goes to **Off**. Off pads still work in the tester. Keyboard and touch stay available.
-- With a gamepad alone, hold **Start** to enter assignment mode. Move left or right, then press **A** to assign. **Y** restores Auto, **Start** returns to the tester and **B** goes back to the game menu.
-- Manual choices are stored in this browser by controller name and connection slot. Check the assignments if identical controllers reconnect in a different order. **Auto assign** clears saved choices. In Auto the first pad used outside the tester gets P1, and other pads join in order. **View / Select** in the lobby reclaims P1 in Auto.
+- With a gamepad alone, hold **Start** to enter assignment mode. Move left or right, then press **A** to assign. **X** opens the button editor, **Y** restores Auto, **Start** returns to the tester and **B** goes back to the game menu.
+- Manual choices are stored in this browser by controller name and connection slot. Check the assignments if identical controllers reconnect in a different order. **Auto assign** clears player assignments and keeps custom buttons. In Auto the first pad used outside the tester gets P1, and other pads join in order. **View / Select** in the lobby reclaims P1 in Auto.
 - Quick Fight and solo Lava use **P1**. For additional players, use Local Play or multiplayer Lava. Disconnecting an active player’s controller pauses the match. Reconnect or reassign a replacement before resuming.
+
+**Remap buttons.** Choose **Remap** beside a controller. Select a button with the mouse, touch, or D-pad and **A**, then press its replacement on that controller. If the button is already in use, the two bindings swap. Jump, Dodge and Block each have two bindings you can change independently. You can also change Attack, Special, Pause and all four D-pad directions. Menus, fighter selection and the analog stick keep their usual controls.
+
+Changes save immediately for that controller in this browser and follow it when you switch players. **Session only** means the browser blocked saving. **Reset pad** asks for a second press and restores just the selected pad. Press **Esc** or select the same binding to cancel a pending change.
 
 **Fighter selection.** Use left/right, **LB / RB** or **X / Y** to change your own fighter. Everyone can choose at the same time. A new pad can join the multiplayer lobby by picking a fighter. A opens your roster and confirms a choice. Start begins the match. Move up or down to navigate the rules and other menu controls. The bumpers still cycle your fighter while navigating. Mouse and touch players can tap the arrows or open any portrait to choose a fighter.
 

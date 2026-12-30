@@ -1,10 +1,16 @@
 /* VÄISTÄ! — live controller setup. Keep the tester separate from normal
    menu commands so that every button, including Back, can be inspected. */
-globalThis.GamepadSetup=({ui,say,button,svg,layer,padAccess,back})=>{
+globalThis.GamepadSetup=({ui,say,button,svg,layer,padAccess,back,menu,focusUI})=>{
   const $=q=>ui.querySelector(q);
   const label=i=>say('Pad ','Ohjain ')+Controls.padNumber(i);
-  const names=['A','B','X','Y','LB','RB','LT','RT','Select','Start','L3','R3','↑','↓','←','→','Home'];
-  const bindings=[[0,3],[2],[1],[4,5],[6,7],[9]];
+  const fight=['jump','attack','special','dodge','block','pause'];
+  const directions=['left','up','down','right'];
+  function actionNames(){
+    const labels=say(['Jump','Attack','Special','Dodge','Block','Pause','Left','Up','Down','Right'],
+      ['Hyppy','Isku','Erikoisliike','Väistö','Torjunta','Tauko','Vasen','Ylös','Alas','Oikea']);
+    return Object.fromEntries([...fight,...directions].map((k,i)=>[k,labels[i]]));
+  }
+  const deviceName=d=>d.id.replace(/\s*\((?:STANDARD GAMEPAD|Vendor:).*$/i,'')||say('Gamepad','Peliohjain');
   const choices=[0,1,2,3,-1];
   const seatName=n=>n===-1?say('Off','Pois'):'P'+(n+1);
   const color=n=>View.colors[n]||'#90bbff';
@@ -12,17 +18,20 @@ globalThis.GamepadSetup=({ui,say,button,svg,layer,padAccess,back})=>{
   const caption=(el,text)=>{if(el.textContent!==text)el.textContent=text};
   const down=(d,n)=>d?.buttons[n]>=.5;
   let previous,selected,editing,hold,revision,blocked,lastDraw,lastKeys,shown,cursor,playing;
+  let editor;
+  const heading=()=>button('back',say('Back','Takaisin'),'smallBtn','back')+
+    '<h1>'+say('Gamepad setup','Ohjainasetukset')+'</h1>'+
+    button('padAuto',say('Auto assign','Automaattinen'),'smallBtn','refresh');
+  const roster=()=>'<div class="padBar"><h2>'+say('Controllers','Ohjaimet')+
+    '</h2><span class="padCount" role="status"></span></div><div class="padRows"></div><p class="padHint"></p>';
   function render(humans){
     playing=humans;
+    editor=null;
     previous=new Map();
     shown=selected=editing=hold=lastDraw=null;
     revision=-1;
-    return layer('<div class="head">'+button('back',say('Back','Takaisin'),'smallBtn','back')+
-      '<h1>'+say('Gamepad setup','Ohjainasetukset')+'</h1>'+
-      button('padAuto',say('Auto assign','Automaattinen'),'smallBtn','refresh')+'</div>'+
-      '<div class="padDesk"><div class="padPanel padRoster"><div class="padBar"><h2>'+
-      say('Controllers','Ohjaimet')+'</h2><span class="padCount" role="status"></span></div>'+
-      '<div class="padRows"></div><p class="padHint"></p></div>'+
+    return layer('<div class="head">'+heading()+'</div>'+
+      '<div class="padDesk"><div class="padPanel padRoster">'+roster()+'</div>'+
       '<div class="padPanel padTest"><div class="padBar"><h2>'+say('Input test','Painiketesti')+
       '</h2><span class="padTarget"></span></div><div class="padPlot"><canvas width="252" height="120" '+
       'aria-label="'+say('Live gamepad','Ohjaimen tila')+'"></canvas></div>'+
@@ -38,16 +47,18 @@ globalThis.GamepadSetup=({ui,say,button,svg,layer,padAccess,back})=>{
   }
   function row(d){
     const tag=label(d.index);
-    return '<div class="padRow" data-device="'+d.index+'"><button class="padIdentify" data-do="test-'+d.index+'">'+
-      svg('pad')+'<b>'+tag+'</b><span></span><i></i></button><div class="padSeats">'+choices.map(n=>
+    const remap=say('Remap','Muokkaa');
+    return '<div class="padRow" data-device="'+d.index+'"><div class="padLine"><button class="padIdentify" data-do="test-'+d.index+'">'+
+      svg('pad')+'<b>'+tag+'</b><span></span><i></i></button>'+
+      '<button class="padEdit" data-do="remap-'+d.index+'" aria-label="'+remap+' · '+tag+'">'+
+      svg('settings')+remap+'</button></div><div class="padSeats">'+choices.map(n=>
       '<button data-do="'+cmd(d.index,n)+'" aria-label="'+tag+' · '+seatName(n)+'" style="--seat:'+color(n)+'">'+
       seatName(n)+'</button>').join('')+'</div></div>';
   }
   function legend(){
-    const actions=say(['Jump','Attack','Special','Dodge','Block','Pause'],
-      ['Hyppy','Isku','Erikoisliike','Väistö','Torjunta','Tauko']);
+    const actions=actionNames();
     return '<div class="padLegend"><h3>'+say('Fight controls','Taisteluohjaus')+'</h3>'+
-      bindings.map((keys,i)=>'<div><b>'+keys.map(n=>names[n]).join(' / ')+'</b>'+actions[i]+'</div>').join('')+'</div>';
+      fight.map(k=>'<div><b></b>'+actions[k]+'</div>').join('')+'</div>';
   }
   function refresh(devices){
     const list=$('.padRows'),seats=Controls.seats();
@@ -64,14 +75,14 @@ globalThis.GamepadSetup=({ui,say,button,svg,layer,padAccess,back})=>{
       for(const d of devices){
         const el=list.querySelector('[data-device="'+d.index+'"] .padIdentify');
         el.title=d.id;
-        el.querySelector('span').textContent=d.id.replace(/\s*\((?:STANDARD GAMEPAD|Vendor:).*$/i,'')||
-          say('Gamepad','Peliohjain');
+        el.querySelector('span').textContent=deviceName(d);
       }
     }
     for(const d of devices){
       const el=list.querySelector('[data-device="'+d.index+'"]'),seat=seats.indexOf(d.index);
       el.style.setProperty('--pad',color(seat));
       const auto=d.manual===undefined;
+      el.classList.toggle('custom',d.custom);
       caption(el.querySelector('i'),auto?'Auto':seatName(seat));
       for(const [i,b] of el.querySelectorAll('.padSeats button').entries()){
         b.setAttribute('aria-pressed',String(seat===choices[i]&&!(auto&&seat<0)));
@@ -83,12 +94,14 @@ globalThis.GamepadSetup=({ui,say,button,svg,layer,padAccess,back})=>{
         say('In Auto, the first pad you use gets P1.','Automaattitilassa ensimmäinen ohjain saa paikan P1.'));
   }
   function action(key){
+    if(editor)return editAction(key);
     editing=hold=null;
     if(key==='padAuto'){
       Controls.autoAssign();
     }else{
       const [type,id,seat]=key.split('-');
       selected=Number(id);
+      if(type==='remap')return openEditor(Controls.devices().find(d=>d.index===selected));
       if(type==='seat')Controls.assign(selected,seat==='off'?-1:Number(seat));
     }
     SFX.play(key.startsWith('test-')?'move':'ready');
@@ -107,6 +120,7 @@ globalThis.GamepadSetup=({ui,say,button,svg,layer,padAccess,back})=>{
       return;
     }
     if(press(1)){back();return true}
+    if(press(2)){openEditor(d,true);return true}
     if(press(9)){editing=null;SFX.play('move')}
     else if(press(0)){Controls.assign(d.index,choices[editing]);SFX.play('ready')}
     else if(press(3)){Controls.autoAssign();editing=null;SFX.play('ready')}
@@ -127,10 +141,16 @@ globalThis.GamepadSetup=({ui,say,button,svg,layer,padAccess,back})=>{
     lastDraw=signature;
     $('.padTest').style.setProperty('--pad',accent);
     PadArt.draw($('.padTest canvas'),buttons,axes,accent);
-    ui.querySelectorAll('.padLegend b').forEach((el,i)=>el.classList.toggle('on',bindings[i].some(n=>down(d,n))));
+    const layout=Controls.layout(selected);
+    ui.querySelectorAll('.padLegend b').forEach((el,i)=>{
+      const buttons=layout[fight[i]];
+      caption(el,buttons.map(n=>Controls.buttonName(selected,n)).join(' / '));
+      el.classList.toggle('on',buttons.some(n=>down(d,n)));
+    });
+    if(editor)for(const b of ui.querySelectorAll('.padBind'))b.classList.toggle('on',down(d,+b.dataset.number));
     const pressed=[];
     buttons.forEach((v,i)=>{
-      if(v>.01)pressed.push((d.standard&&names[i]||'B'+i)+(v<1?' '+Math.round(v*100)+'%':''));
+      if(v>.01)pressed.push(Controls.buttonName(selected,i)+(v<1?' '+Math.round(v*100)+'%':''));
     });
     if(pressed.length)lastKeys=pressed.join(' · ');
     axes.forEach((v,i)=>{if(i>=4&&Math.abs(v)>.05)pressed.push('AX'+i+' '+v.toFixed(2))});
@@ -155,16 +175,142 @@ globalThis.GamepadSetup=({ui,say,button,svg,layer,padAccess,back})=>{
       el.querySelectorAll('.padSeats button').forEach((b,i)=>b.classList.toggle('aim',active&&editing===i));
     }
     shown=selected;cursor=editing;
-    const footer=editing!==null?say('← → Player   ·   A Assign   ·   Y Auto   ·   Start Test   ·   B Back',
-      '← → Pelaaja   ·   A Valitse   ·   Y Auto   ·   Start Testi   ·   B Takaisin'):
-      current?say('Press a button to identify a pad. Hold Start to assign with the gamepad.',
-        'Tunnista ohjain painamalla painiketta. Valitse pelaaja pitämällä Start pohjassa.'):
+    const footer=editing!==null?say('← → Player   ·   A Assign   ·   X Remap   ·   Y Auto   ·   Start Test   ·   B Back',
+      '← → Pelaaja   ·   A Valitse   ·   X Muokkaa   ·   Y Auto   ·   Start Testi   ·   B Takaisin'):
+      current?say('Press a button to identify a pad. Hold Start to assign or remap.',
+        'Tunnista ohjain painamalla painiketta. Pidä Start pohjassa muokataksesi asetuksia.'):
       say('A / Y Jump   ·   X Attack   ·   B Special   ·   LB / RB Dodge   ·   LT / RT Block',
         'A / Y Hyppy   ·   X Isku   ·   B Erikoisliike   ·   LB / RB Väistö   ·   LT / RT Torjunta');
     caption($('.padFooter'),footer);
   }
+  // Only the chosen controller can navigate the editor or supply a binding.
+  function openEditor(d,fromPad=false){
+    if(!d)return;
+    selected=d.index;
+    editing=hold=lastDraw=null;
+    lastKeys='';
+    const labels=actionNames(),map=Controls.layout(selected);
+    editor={id:d.id,labels,listen:null,reset:false};
+    const keys=k=>map[k].map((n,i)=>'<button class="padBind" data-do="bind-'+k+'-'+i+'"></button>').join('');
+    $('.padDesk').classList.add('remapping');
+    $('.head').innerHTML=button('back',say('Done','Valmis'),'smallBtn','back')+
+      '<h1>'+say('Remap buttons','Painikeasetukset')+'</h1>'+
+      button('resetPad',say('Reset pad','Palauta'),'smallBtn','refresh');
+    $('.padRoster').innerHTML='<div class="padBar"><h2></h2><span class="layoutStatus" role="status"></span></div>'+
+      '<div class="bindList">'+fight.map(k=>'<div class="bindRow">'+svg(k)+'<span>'+labels[k]+'</span>'+keys(k)+'</div>').join('')+
+      '<div class="bindDirs">'+directions.map(k=>'<div><span>'+labels[k]+'</span>'+keys(k)+'</div>').join('')+
+      '</div></div><p class="padHint" role="status"></p>';
+    $('.padRoster h2').textContent=deviceName(d);
+    $('.padRoster h2').title=d.id;
+    editorMessage();
+    if(fromPad)focusUI($('.padBind'));
+    SFX.play('move');
+  }
+  function closeEditor(){
+    editor=null;
+    revision=-1;shown=lastDraw=null;
+    $('.padDesk').classList.remove('remapping');
+    $('.head').innerHTML=heading();
+    $('.padRoster').innerHTML=roster();
+  }
+  function editorBack(){
+    if(!editor)return false;
+    if(editor.listen||editor.reset)editorMessage();
+    else closeEditor();
+    return true;
+  }
+  function editorMessage(message=''){
+    editor.listen=null;editor.reset=false;
+    const map=Controls.layout(selected),saved=Controls.layoutsSaved();
+    const custom=Controls.devices().find(d=>d.index===selected)?.custom;
+    const status=$('.layoutStatus');
+    status.classList.toggle('unsaved',!saved);
+    caption(status,!saved?say('Session only','Vain nyt'):message?say('Saved','Tallennettu'):
+      custom?say('Custom','Oma'):say('Default','Oletus'));
+    for(const b of ui.querySelectorAll('.padBind')){
+      const [,action,i]=b.dataset.do.split('-'),n=map[action][i],name=Controls.buttonName(selected,n);
+      b.classList.remove('listening');
+      b.dataset.number=n;
+      b.setAttribute('aria-label',editor.labels[action]+(map[action].length>1?' '+(+i+1):'')+' · '+name);
+      caption(b,name);
+    }
+    $('.padRoster').classList.remove('listening');
+    caption($('.padHint'),message||say('Select a button, then press its replacement.','Valitse painike ja paina sitten uutta painiketta.'));
+    caption($('.padFooter'),say('A Change · B Done · Used buttons swap. Menu controls stay the same.',
+      'A Muokkaa · B Valmis · Varatut painikkeet vaihtavat paikkaa. Valikkojen ohjaus ei muutu.'));
+  }
+  function editAction(key){
+    const d=Controls.devices().find(p=>p.index===selected&&p.id===editor.id);
+    if(!d)return closeEditor();
+    if(key==='resetPad'){
+      if(editor.reset){
+        Controls.resetLayout(selected);lastDraw=null;
+        editorMessage(say('Default buttons restored.','Oletuspainikkeet palautettu.'));
+        SFX.play('ready');
+      }else{
+        editorMessage(say('Select reset again to restore this pad.','Palauta tämän ohjaimen asetukset painamalla uudelleen.'));
+        editor.reset=true;editor.until=performance.now()+5000;
+        SFX.play('move');
+      }
+      return;
+    }
+    if(!key.startsWith('bind-'))return;
+    if(editor.listen?.key===key){editorMessage();return}
+    editorMessage();
+    const [,action,i]=key.split('-');
+    editor.listen={key,action,slot:+i};
+    editor.until=performance.now()+10000;
+    $('.padRoster').classList.add('listening');
+    const b=$('[data-do="'+key+'"]');
+    b.classList.add('listening');caption(b,'•••');
+    caption($('.padFooter'),say('Press the new button on '+label(selected)+'. Esc or tap again to cancel.',
+      'Paina uutta painiketta ohjaimella '+Controls.padNumber(selected)+'. Peru Escillä tai napauttamalla uudelleen.'));
+    SFX.play('move');
+  }
+  function capture(n){
+    const {action,slot}=editor.listen,map=Controls.layout(selected),labels=editor.labels;
+    const occupied=Object.keys(map).find(k=>map[k].includes(n));
+    if(!Controls.rebind(selected,action,slot,n))return;
+    const updated=Controls.layout(selected);
+    const display=k=>labels[k]+' · '+updated[k].map(b=>Controls.buttonName(selected,b)).join(' / ');
+    editorMessage(display(action)+(occupied&&occupied!==action?'   ↔   '+display(occupied):''));
+    lastDraw=null;
+    SFX.play('ready');
+  }
+  function editTick(d,old,now){
+    // Capture only a fresh edge from this pad. A used to choose the field
+    // must be released before it can become that field's new button.
+    const press=n=>down(d,n)&&!down(old,n);
+    const seat=Controls.seats().indexOf(selected);
+    caption($('.padTarget'),label(selected)+(seat>=0?' · '+seatName(seat):''));
+    test(d);
+    if((editor.listen||editor.reset)&&now>=editor.until){editorMessage();return}
+    if(editor.listen){
+      caption($('.padHint'),editor.labels[editor.listen.action]+' · '+say('Press a button','Paina painiketta')+
+        '  ('+Math.ceil((editor.until-now)/1000)+' s)');
+      const n=d.buttons.findIndex((v,i)=>press(i));
+      if(n!==-1)capture(n);
+      return;
+    }
+    if(press(1))return back();
+    if(press(0))return menu('ok');
+    const tilt=(axis,dir)=>dir*d.axes[axis]>.55&&!(dir*old?.axes[axis]>.55);
+    if(press(12)||tilt(1,-1))menu('up');
+    else if(press(13)||tilt(1,1))menu('down');
+    else if(press(14)||tilt(0,-1))menu('left');
+    else if(press(15)||tilt(0,1))menu('right');
+  }
   function tick(now){
     let devices=Controls.devices();
+    if(editor){
+      const d=devices.find(d=>d.index===selected&&d.id===editor.id);
+      if(!d)closeEditor();
+      else{
+        editTick(d,previous.get(selected),now);
+        previous=new Map(devices.map(d=>[d.index,d]));
+        return;
+      }
+    }
     if(!devices.some(d=>d.index===selected&&previous.get(d.index)?.id===d.id)){
       selected=devices[0]?.index;
       editing=hold=null;
@@ -189,5 +335,5 @@ globalThis.GamepadSetup=({ui,say,button,svg,layer,padAccess,back})=>{
     test(current);
     previous=new Map(devices.map(d=>[d.index,d]));
   }
-  return {render,action,tick};
+  return {render,action,tick,back:editorBack};
 };

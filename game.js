@@ -5,12 +5,15 @@
   const ui=$('#ui'),wipe=$('#wipe');
   let phase='loading',parent='title',game=null,config,intro=0,outro=0,active=false,t=0,last=0,lag=0,focused=null;
   let isTouch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;
-  let prefs={music:.55,sound:.8,lang:'en',shake:true,mute:false,pad:0,touch:'auto',still:matchMedia('(prefers-reduced-motion: reduce)').matches};
+  let prefs={music:.55,sound:.8,lang:'en',shake:true,mute:false,touch:'auto',still:matchMedia('(prefers-reduced-motion: reduce)').matches};
   const defaultLobby=climbing=>({mode:climbing?3:0,stocks:3,seconds:120,difficulty:1,
     players:[{kind:'artio',cpu:false},{kind:'agent',cpu:climbing}]});
   const setups={local:defaultLobby(false),lava:defaultLobby(true)};
   let lobby=setups.local;
   try{Object.assign(prefs,JSON.parse(localStorage.getItem('vaista.config.v1')||'{}'))}catch{}
+  // An old couch setup must not redirect a new session's first controller to P2.
+  delete prefs.pad;
+  let firstPlayer=1;
   const roster=Object.keys(View.names);
   let slot=0;
   if(prefs.lavaSolo)setups.lava.players=[{kind:roster.includes(prefs.soloKind)?prefs.soloKind:'artio',cpu:false}];
@@ -62,6 +65,7 @@
     jump:'M12 1 1 12h7v7h8v-7h7zM8 21h8v2H8z',
     attack:'M20 2h3l-1 6-10 9-4-4zM4 11l9 9-2 2-3-3-4 4-3-3 4-4-3-3z',
     special:'M12 0l3 8 9 4-9 3-3 9-3-9-9-3 9-4z',
+    block:'M12 1l10 4v7l-2 5-8 6-8-6-2-5V5zm0 3L5 7v5l2 4 5 4 5-4 2-4V7zm0 3v10l-3-2-2-4V8z',
     dodge:'M0 4h6l8 8-8 8H0l8-8zm10 0h6l8 8-8 8h-6l8-8z'
   };
   const svg=name=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="'+path[name]+'"/></svg>';
@@ -103,7 +107,7 @@
     const turn=Platform.showRotate?button('rotate',Platform.rotated()?say('Portrait','Pystytila'):say('Landscape','Vaakatila'),'turnBtn smallBtn','rotate'):'';
     const install=Platform.installable&&(isTouch||Platform.promptReady)?
       sq('install',say('Install game','Asenna peli')):'';
-    return logo+'<div class="mainrow">'+
+    return logo+'<div class="padStatus" role="status"></div><div class="mainrow">'+
       major('quick',say('Quick fight','Pikapeli'),'quick')+
       button('lava',lavaName(),'major hot','flame')+
       major('local',say('Local play','Lähipeli'),'friends',true)+arenaButton()+'</div>'+
@@ -138,15 +142,29 @@
   const cpuName=()=>[say('Easy','Helppo'),say('Normal','Normaali'),say('Hard','Vaikea')][lobby.difficulty];
   const humanCount=ps=>ps.filter(p=>!p.cpu).length;
   const pid=(p,ps)=>ps.slice(0,ps.indexOf(p)+1).filter(u=>!u.cpu).length;
-  const padStart=n=>Controls.padStart(n,prefs.pad);
+  const padStart=n=>Controls.padStart(n,firstPlayer);
+  const padLabel=i=>say('Pad ','Ohjain ')+(i+1);
+  const padFor=(i,n)=>(i-padStart(n)+n)%n;
+  const padAccess=()=>'<a class="padAccess" href="https://vesanieminen.github.io/agentti-jotain/" target="_blank" rel="noopener">'+
+    svg('pad')+say('Gamepad unavailable here. Open game in a new tab ↗','Ohjain ei ole käytössä täällä. Avaa peli uuteen välilehteen ↗')+'</a>';
+  function padGuide(){
+    return '<div class="padGuide">'+svg('pad')+'<b>'+svg('prev')+svg('next')+'</b><span>'+say('Fighter','Hahmo')+
+      '</span><b>A</b><span>'+say('Roster','Hahmot')+'</span><b>↑ ↓</b><span>'+say('Menu','Valikko')+'</span><b>START</b><span>'+
+      (lobby.mode===3?say('Climb','Kiipeä'):say('Fight','Aloita'))+'</span></div>';
+  }
+  function padStatus(){
+    const status=ui.querySelector('.padStatus');
+    if(!status)return;
+    status.innerHTML=Controls.unavailable()?padAccess():Controls.padCount()?
+      svg('pad')+(Controls.joined()?say('Pad 1 ready','Ohjain 1 valmis'):say('Press a pad button','Paina ohjaimen painiketta')):'';
+  }
   const variant=(p,ps)=>ps.slice(0,ps.indexOf(p)).filter(q=>q.kind===p.kind).length;
   function controlsFor(i,n){
     const labels=lobby.mode===3?['A D · ↑ '+say('Space','Väli'),'← → · ↑ M','1 3 · ↑ Z','Num 4 6 · ↑ 0']:
-      ['WASD · F G H','← ↑ ↓ → · J K L','1 2 3 4 · X C V','Num 4–8 · 1 2 3'];
-    const k=(i-padStart(n)+n)%n;
-    let label=i===0&&showTouch()?say('Touch','Kosketus'):labels[i];
-    if(k<Controls.padCount())label=say('Pad ','Ohjain ')+(k+1)+' / '+label;
-    return label;
+      ['WASD · F G H R','← ↑ ↓ → · J K L U','1 2 3 4 · X C V B','Num 4–8 · 1 2 3 .'];
+    const k=padFor(i,n);
+    if(k<Controls.joined())return '<span class="padTag">'+svg('pad')+padLabel(k)+'</span> LB / RB';
+    return i===0&&showTouch()?say('Touch','Kosketus'):labels[i];
   }
   function fighterCards(selected){
     const traits=[say('Scythe · Reflect','Viikate · Heijastus'),say('Pistol · Jet boost','Pistooli · Suihkuhyppy'),
@@ -166,7 +184,8 @@
     const p=lobby.players[slot];
     const name=p.cpu?'CPU '+(slot+1):'P'+pid(p,lobby.players);
     return layer(head(say('Choose fighter','Valitse hahmo'))+
-      '<h3 class="who" style="color:'+View.colors[slot]+'">'+name+'</h3>'+fighterCards(p.kind));
+      '<h3 class="who" style="color:'+View.colors[slot]+'">'+name+'</h3>'+fighterCards(p.kind)+
+      '<div class="picks" aria-live="polite"></div>');
   }
   function lavaControls(){
     const single=solo(),on=prefs.ghost!==false;
@@ -232,11 +251,11 @@
       lavaRules()
     ][mode];
     const pad=Controls.padCount()&&humanCount(players)>1;
-    const note=showTouch()&&!pad&&humanCount(players)>1?say('Touch controls P1. Press a gamepad button to connect.','Kosketus ohjaa pelaajaa 1. Yhdistä ohjain painamalla painiketta.'):'';
+    const note=Controls.unavailable()?padAccess():Controls.padCount()?padGuide():desc;
     const reset=say('Reset','Palauta');
     const setup=pad?pick('pad',svg('pad')+'P'+(padStart(humanCount(players))+1),padText):
       climb?sq('defaults',reset,'refresh'):button('defaults',reset,'smallBtn');
-    content+='</div><div class="subline">'+desc+(note?'<br>'+note:'')+'</div>'+
+    content+='</div><div class="subline">'+note+'</div>'+
       (climb&&record()?'<div class="peak lobbyBest">'+svg('flame')+say('Best','Ennätys')+' '+record()+' m</div>':'')+'<div class="bottomrow">'+
       (climb?'<div class="lavaTools">'+setup+online.buttonBoard()+'</div>':setup)+
       arenaButton()+(climb?button('fight',say('Climb!','Kiipeä!'),'major hot','flame'):
@@ -269,7 +288,10 @@
   function help(){
     const tag=say('How to play','Peliohjeet');
     return layer(head(tag)+'<div class="help"><div class="guide"><h3>'+svg('quick')+say('Knock them out','Pudota vastustajasi')+'</h3>'+
-      '<p>'+say('<strong>Choose a fighter.</strong> Tap a portrait in Local play or Lava to see the roster. Use the arrows to switch fighters.', '<strong>Valitse hahmo.</strong> Avaa hahmovalikko napauttamalla kuvaa lähipelissä tai Laavassa. Voit vaihtaa hahmoa myös nuolilla.')+'</p>'+
+      '<p>'+say('<strong>Choose a fighter.</strong> Tap a portrait or use the arrows. Each pad changes its own fighter with left/right, LB/RB or X/Y. Press A to open the roster or confirm, Start to fight.',
+        '<strong>Valitse hahmo.</strong> Napauta kuvaa tai käytä nuolia. Vaihda omaa hahmoasi ohjaimen sivusuunnilla tai painikkeilla LB/RB tai X/Y. A avaa hahmot tai vahvistaa valinnan. Start aloittaa ottelun.')+'</p>'+
+      '<p>'+say('<strong>Block.</strong> Hold a trigger or the shield button on the ground. Release to recharge. Jump or dodge to escape. Hits shrink your shield faster. If it breaks, you’re stunned for 1.2 seconds. Supers and lava go through it.',
+        '<strong>Torju.</strong> Pidä liipaisinta tai kilpipainiketta pohjassa maassa. Vapauta ladataksesi kilven. Voit hypätä tai väistää suojasta. Osumat kuluttavat kilpeä. Sen murtuessa tainnut 1,2 sekunniksi. Super ja laava läpäisevät kilven.')+'</p>'+
       '<p>'+say('Hits raise damage %. The higher it gets, the farther you fly. Knock rivals out of the arena to take a life. Last fighter or team standing wins.','Osumat kasvattavat vahinkoprosenttia. Mitä suurempi luku, sitä kauemmas lennät. Pudota vastustajat kentältä. Viimeinen jäljelle jäänyt taistelija tai joukkue voittaa.')+'</p>'+
       '<p>'+say('<strong>Lava mode.</strong> Hold jump to climb, then jump again in midair. Blue springs launch you higher. Knock rivals down as the lava accelerates. One touch eliminates you. Last survivor wins. Simultaneous falls are settled by peak height.',
         '<strong>Laava.</strong> Pidä hyppyä pohjassa ja hyppää uudelleen ilmassa. Siniset jouset lennättävät korkealle. Pudota muut kiihtyvään laavaan. Yksi osuma pudottaa pelistä. Viimeinen elossa voittaa. Tasatilanteessa korkein hyppy ratkaisee.')+'</p>'+
@@ -286,9 +308,12 @@
         say('Jump','Hyppy'),say('Space','Väli'),'M','Z','Num 0',
         say('Attack','Isku'),'F','J','X','Num 1',
         say('Special','Erikois'),'G','K','C','Num 2',
-        say('Dodge','Väistö'),'H','L','V','Num 3'
+        say('Dodge','Väistö'),'H','L','V','Num 3',
+        say('Block','Torjunta'),'R','U','B','Num .'
       ].map((v,i)=>i%5===0?'<b>'+v+'</b>':'<span>'+v+'</span>').join('')+'</div>'+
-      '<p>'+say('<strong>Gamepad</strong> · Press a button to connect. The first pad controls P1 by default. Change <strong>First pad</strong> in the multiplayer lobby to assign it to another player. Use the stick or D-pad to move, A or Y to jump, X to attack, B for special and a shoulder button to dodge. Esc or Start pauses.','<strong>Ohjain</strong> · Yhdistä painamalla painiketta. Ensimmäinen ohjain ohjaa oletuksena pelaajaa 1. Vaihda pelaajaa moninpelin aulassa kohdasta <strong>Ohjain 1</strong>. Liiku tatilla tai ristiohjaimella. A tai Y hyppää, X lyö ja B tekee erikoisliikkeen. Väistä olkapainikkeella. Esc tai Start keskeyttää.')+'</p>'+
+      '<p>'+say('<strong>Gamepad.</strong> The first pad you use controls P1. Press View/Select in the lobby to claim P1, or change <strong>First pad</strong> for this session. Use the stick or D-pad to move, A or Y to jump, X to attack and B for Special. Hold LT/RT to block. Tap LB/RB to dodge. Esc or Start pauses.',
+        '<strong>Ohjain.</strong> Ensimmäisenä käytetty ohjain kuuluu P1:lle. Valitse P1 aulassa painamalla View/Select tai vaihda pelaajaa kohdasta <strong>Ohjain 1</strong>. Liiku tatilla tai ristiohjaimella. A tai Y hyppää, X lyö ja B tekee erikoisliikkeen. Torju pitämällä LT/RT pohjassa. Väistä painamalla LB/RB. Esc tai Start keskeyttää.')+'</p>'+
+      (Controls.unavailable()?padAccess():'')+
       (showTouch()?'<p>'+say('Touch controls P1. Choose P2 under First pad for a friend on a controller.','Kosketus ohjaa pelaajaa 1. Valitse kaverin ohjaimelle P2 kohdasta Ohjain 1.')+'</p>':'')+
       '</div>'+itemGuide()+'<div class="helpGrid">'+
       '<div class="guide" style="border-color:#9afb4f"><h3 style="color:#9afb4f">Roni</h3><p>'+say('Hit with the tip of your yo-yo for extra damage. Special reels in a rival. ↓ + Special spins the yo-yo to reflect shots.',
@@ -392,10 +417,14 @@
     ui.classList.toggle('lavaSetup',phase==='local'&&lobby.mode===3||phase==='online');
     if(phase==='match'){
       ui.innerHTML=button('pause',say('Pause','Tauko'),'pauseBtn smallBtn square'+(showTouch()?' mobile'+(game.players.length>2?' multi':''):''),'pause',true);
-      $('#buttons').innerHTML=['jump','attack','special','dodge'].map((name,i)=>
-        '<div class="touchKey" data-action="'+name+'">'+svg(name)+say(name,['hyppy','isku','erikois','väistö'][i])+'</div>').join('');
+      const actions=['jump','attack','special','dodge'];
+      if(!game.solo)actions.push('block');
+      $('#buttons').innerHTML=actions.map((name,i)=>
+        '<div class="touchKey" data-action="'+name+'">'+svg(name)+say(name,['hyppy','isku','erikois','väistö','torju'][i])+'</div>').join('');
     }else{
       ui.innerHTML=({title,local:choose,picker,arenas,help,settings,install,pause,end,online:online.render})[phase]();
+      if(phase==='title')padStatus();
+      if(phase==='picker')showPicks();
       if(phase==='online')online.decorate();
       if(phase==='help')for(const icon of ui.querySelectorAll('[data-item]')){
         PowerArt.icon(icon.getContext('2d'),icon.dataset.item,31.5,31.5,63);
@@ -514,6 +543,95 @@
     SFX.play(({artio:'slash',agent:'reload',kipina:'kipinaSelect',karhu:'karhuSelect',roni:'roniSelect',toni:'toniSelect'})[kind],0,.78);
     if(solo())prefs.soloKind=kind;
   }
+  function showPicks(){
+    const picks=ui.querySelector('.picks');
+    if(!picks)return;
+    const ps=lobby.players;
+    picks.innerHTML=Controls.padCount()?ps.map((p,i)=>p.cpu?'':
+      '<span style="--color:'+View.colors[i]+'"><b>P'+pid(p,ps)+'</b>'+View.names[p.kind]+'</span>').join(''):'';
+  }
+  function cycleFighter(p,dir){
+    selectFighter(p,roster[(roster.indexOf(p.kind)+dir+roster.length)%roster.length]);
+  }
+  function updatePicks(){
+    // Keep the original buttons under the pointer. A simultaneous pad pick
+    // should never cancel an in-progress mouse click or touch on another card.
+    const ps=lobby.players;
+    if(phase==='picker'||solo()){
+      const selected=ps[phase==='picker'?slot:0].kind;
+      ui.querySelectorAll('.candidate').forEach((el,i)=>{
+        const current=selected===roster[i];
+        el.setAttribute('aria-pressed',String(current));
+        el.querySelector('.castTag').innerHTML=current?svg('check')+say('Selected','Valittu'):'0'+(i+1);
+      });
+      showPicks();
+      return;
+    }
+    ps.forEach((p,i)=>{
+      const img=ui.querySelector('[data-do=cast'+i+'] canvas');
+      img.dataset.kind=p.kind;
+      img.dataset.variant=variant(p,ps);
+      const name=ui.querySelector('[data-do=kind'+i+']');
+      name.setAttribute('aria-label',View.names[p.kind]);
+      name.querySelector('span').textContent=View.names[p.kind];
+      img.closest('.slot').querySelector('.slotControls').innerHTML=p.cpu?cpuName():controlsFor(pid(p,ps)-1,humanCount(ps));
+    });
+  }
+  function addPlayer(cpu){
+    const ps=lobby.players;
+    if(ps.length<4)ps.push({kind:roster.find(kind=>!ps.some(p=>p.kind===kind)),cpu});
+  }
+  function padPicks(commands){
+    if(phase!=='local'&&phase!=='picker')return false;
+    const ps=lobby.players;
+    const claim=commands.some(c=>c.key==='claim');
+    if(claim)firstPlayer=1;
+    const fight=commands.some(c=>c.key==='start'&&c.port<4);
+    // Shoulder and face buttons always edit the owner's seat. Once the host
+    // navigates into the rules with up/down, the D-pad can move focus there.
+    const direct=commands.filter(({key,port})=>{
+      if(key==='prev'||key==='next')return true;
+      if(key==='ok')return !focused||port>0;
+      return (key==='left'||key==='right')&&(!focused||port>0||phase==='picker');
+    });
+    if(!direct.length&&!fight&&!claim)return false;
+    let joined=false,open=-1;
+    if(!solo()&&phase==='local'){
+      const needed=Math.min(4,Math.max(0,...direct.map(cmd=>cmd.port+1)));
+      // Fill empty seats or take a trailing CPU slot, preserving human order.
+      while(humanCount(ps)<needed){
+        const last=ps.findLastIndex(p=>!p.cpu);
+        if(ps[last+1]?.cpu)ps[last+1].cpu=false;
+        else if(ps.length<4)addPlayer(false);
+        else break;
+        joined=true;
+      }
+    }
+    const humans=ps.filter(p=>!p.cpu);
+    for(const {port,key} of direct){
+      if(port>=humans.length)continue;
+      const p=humans[(port+padStart(humans.length))%humans.length];
+      if(key==='ok'){
+        if(phase==='picker'&&p===ps[slot])open=slot;
+        else if(phase==='local'&&!joined)open=ps.indexOf(p);
+      }else{
+        cycleFighter(p,key==='prev'||key==='left'?-1:1);
+        if(focused?.closest('.cast')){
+          focused.classList.remove('pad-focus');focused.blur();focused=null;
+        }
+      }
+    }
+    if(claim||joined)SFX.play('ready');
+    if(solo())save();
+    if(fight)action('fight');
+    else if(open>=0){
+      if(phase==='picker')back();
+      else if(solo())action('fight');
+      else action('cast'+open);
+    }else if(joined||claim)renderUI();
+    else updatePicks();
+    return true;
+  }
   function action(cmd){
     if(cmd==='back'||cmd==='pause'||cmd==='resume')return back();
     SFX.play(['quick','lava','fight','restart','local'].includes(cmd)?'confirm':'move');
@@ -522,7 +640,6 @@
     if(['leaveRace','mode','versus','defaults'].includes(cmd))rival=null;
     if(['mode','versus','defaults'].includes(cmd))weekly=false;
     const ps=lobby.players,i=+cmd.slice(-1);
-    const add=cpu=>{if(ps.length<4)ps.push({kind:roster.find(kind=>!ps.some(p=>p.kind===kind)),cpu})};
     if(cmd==='quick')return start(true);
     if(cmd==='lava'||(cmd==='local'&&phase==='title')){
       // Remember the two rosters separately between matches.
@@ -550,8 +667,9 @@
       if(phase==='picker'){save();return setPhase('local')}
     }
     if(/^(kind|prev|next)/.test(cmd)){
-      const step=cmd.startsWith('prev')?-1:1;
-      selectFighter(ps[i],roster[(roster.indexOf(ps[i].kind)+step+roster.length)%roster.length]);
+      cycleFighter(ps[i],cmd.startsWith('prev')?-1:1);
+      updatePicks();
+      return;
     }
     if(cmd.startsWith('remove'))ps.splice(i,1);
     if(cmd.startsWith('source'))ps[i].cpu=!ps[i].cpu;
@@ -564,11 +682,11 @@
       case 'versus':
         if(solo()){
           if(lobby.rivals?.length)ps.push(...lobby.rivals);
-          else add(true);
+          else addPlayer(true);
         }
         break;
       case 'ghost':prefs.ghost=prefs.ghost===false;break;
-      case 'defaults':lobby=defaultLobby(lobby.mode===3);prefs.pad=0;prefs.stage=Stages[0].id;break;
+      case 'defaults':lobby=defaultLobby(lobby.mode===3);firstPlayer=1;prefs.stage=Stages[0].id;break;
       case 'mode':
         // Cycling modes keeps the current party, including any joined pads.
         if(lobby.mode>=2){
@@ -576,16 +694,16 @@
         }
         lobby.mode=(lobby.mode+1)%4;
         if(lobby.mode===2){lobby.players=ps.filter(p=>!p.cpu)}
-        else if(lobby.mode!==3&&ps.length===1)add(true);
-        if(lobby.mode===1&&ps.length===2){add(true);add(true)}
+        else if(lobby.mode!==3&&ps.length===1)addPlayer(true);
+        if(lobby.mode===1&&ps.length===2){addPlayer(true);addPlayer(true)}
         break;
       case 'stocks':lobby.stocks=cycle(lobby.stocks,[1,2,3,4,5]);break;
       case 'time':lobby.seconds=cycle(lobby.seconds,[30,60,120]);break;
       case 'difficulty':lobby.difficulty=(lobby.difficulty+1)%3;break;
-      case 'add':add(false);break;
-      case 'addcpu':add(true);break;
+      case 'add':addPlayer(false);break;
+      case 'addcpu':addPlayer(true);break;
       case 'mute':case 'shake':case 'still':prefs[cmd]=!prefs[cmd];break;
-      case 'pad':prefs.pad=(padStart(humanCount(ps))+1)%humanCount(ps)+1;break;
+      case 'pad':firstPlayer=(padStart(humanCount(ps))+1)%humanCount(ps)+1;break;
       case 'language':prefs.lang=prefs.lang==='en'?'fi':'en';break;
       case 'touch':prefs.touch=cycle(prefs.touch,['auto','on','off']);break;
     }
@@ -672,13 +790,17 @@
     if(previous!==game.time&&game.time>0&&game.time<=180&&game.time%60===0)SFX.play('warning');
     if(game.done)outro=1;
   }
-  let lastCount=0,painted=-1;
+  let lastCount=0,lastJoined=0,painted=-1;
   function loop(now){
     const delta=Math.min(100,Math.max(0,now-last));last=now;
     Controls.poll();
-    if(Controls.padCount()!==lastCount){
-      lastCount=Controls.padCount();
-      if(phase==='local')renderUI();
+    const count=Controls.unavailable()?-1:Controls.padCount();
+    if(count!==lastCount||Controls.joined()!==lastJoined){
+      const changed=count!==lastCount;
+      lastCount=count;lastJoined=Controls.joined();
+      if(phase==='title')padStatus();
+      if(phase==='local'&&changed&&!solo())renderUI();
+      else if(phase==='local'||phase==='picker')updatePicks();
     }
     lag+=delta;
     while(lag>=1000/60){lag-=1000/60;step()}
@@ -699,7 +821,7 @@
     requestAnimationFrame(loop);
   }
   async function boot(){
-    save();Controls.setup(back,menu);
+    save();Controls.setup(back,menu,padPicks);
     await Promise.all([View.load(),...['Road','Torque','Body'].map(f=>document.fonts.load('32px '+f))]);
     setPhase('title');
     // Keep an active attempt intact if a link targets this tab. The pending

@@ -51,17 +51,19 @@ In Free-for-all, Teams and Co-op, **lava starts rising** when the timer reaches 
 
 ### Controls
 
-| Player | Move | Jump | Attack | Special | Dodge |
-| --- | --- | --- | --- | --- | --- |
-| 1 | W A S D | Space | F | G | H |
-| 2 | Arrows | M | J | K | L |
-| 3 | 2 up, 1 left, 4 down, 3 right | Z | X | C | V |
-| 4 | Numpad 8, 4, 5, 6 | Num 0 | Num 1 | Num 2 | Num 3 |
-| Standard gamepad | Stick / D-pad | A or Y | X | B | Shoulder |
+| Player | Move | Jump | Attack | Special | Dodge | Block |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | W A S D | Space | F | G | H | R |
+| 2 | Arrows | M | J | K | L | U |
+| 3 | 2 up, 1 left, 4 down, 3 right | Z | X | C | V | B |
+| 4 | Numpad 8, 4, 5, 6 | Num 0 | Num 1 | Num 2 | Num 3 | Num decimal |
+| Standard gamepad | Stick / D-pad | A or Y | X | B | LB / RB | LT / RT |
 
 Press Esc or Start to pause. On a shared keyboard some combinations can be limited by hardware key rollover. Audio begins after an interaction.
 
-Press a controller button to let the browser recognize the pad. The first gamepad controls **P1** by default, even with multiple human players. In a multiplayer lobby, change **First pad** to assign it to another player. The game remembers this choice and shows the assignments on each fighter card. Additional controllers follow in player order, skipping CPUs. Disconnecting an assigned controller pauses the match. Reconnect and press Start to resume.
+**Controller setup.** Press a button on the pad you want to use for P1. The first active pad gets P1, even if an idle device occupies the first browser slot. Other pads join in order. Press **View / Select** in the lobby to claim P1 again. For a keyboard or touch player on P1, set **First pad** to P2 for this session. Each card shows its assigned pad. Disconnecting an assigned controller pauses the match. Reconnect and press Start to resume. If an embedded browser blocks controllers, open [the game directly](https://vesanieminen.github.io/agentti-jotain/).
+
+**Fighter selection.** Use left/right, **LB / RB** or **X / Y** to change your own fighter. Everyone can choose at the same time. A new pad can join the multiplayer lobby by picking a fighter. A opens your roster and confirms a choice. Start begins the match. Move up or down to navigate the rules and other menu controls. The bumpers still cycle your fighter while navigating. Mouse and touch players can tap the arrows or open any portrait to choose a fighter.
 
 ### Phones and offline play
 
@@ -79,6 +81,8 @@ Launch the installed game once while online. When Settings shows **Ready for off
 The higher the damage percentage, the farther a hit sends you. Launch rivals out of the arena to take a life.
 
 Double jump, shorten a jump by releasing early, press down through the side platforms, and dodge on the ground or in the air. Time a dodge just before contact to slow the action. Directional input influences your trajectory when launched. Strike the arrow board above the left platform to turn it. It redirects bullets and launched fighters.
+
+**Block** by holding either trigger, the keyboard binding above, or the teal shield button on touch. A grounded fighter plants their feet and absorbs normal hits from both sides. The shield shrinks as you hold it and cracks under pressure. Release to recharge after a short delay, or jump or dodge out. A break leaves the fighter stunned for 1.2 seconds. Supers and lava bypass the shield. The separate Shield pickup keeps its charges until an attack gets past your block. Blocking is available in battles and Lava Versus. Solo, Weekly and ghost challenges keep their original four-action controls.
 
 | Input | K. Artio | Agentti Jotain | Kipinä | Karhu |
 | --- | --- | --- | --- | --- |

@@ -132,6 +132,7 @@ h1{font-size:clamp(31px,6.6cqh,76px);letter-spacing:.01em;text-shadow:.05em .07e
 .touchKey[data-action=jump]{right:34%;bottom:0;--key:#209eea}
 .touchKey[data-action=special]{right:16%;bottom:52%;--key:#985adf}
 .touchKey[data-action=dodge]{right:54%;bottom:46%;--key:#365a93}
+.touchKey[data-action=block]{left:0;bottom:0;--key:#14baab}
 .touchKey.on{background:#fff;color:#0b0e24;transform:scale(.94);text-shadow:none}
 #stick,.touchKey{transition:opacity .12s}
 #touch .overFighter{opacity:.34}
@@ -734,6 +735,33 @@ h1{font-size:clamp(31px,6.6cqh,76px);letter-spacing:.01em;text-shadow:.05em .07e
   .candidate[aria-pressed=true] .castTag svg{font-size:13px}
 }
 #stage.cinematic #touch{visibility:hidden;pointer-events:none}
+/* Controller ownership is shared by the lobby, fighter picker and match. */
+.padStatus,.padAccess,.padGuide,.padTag,.picks,.picks span{display:flex;align-items:center;justify-content:center;gap:.45em}
+.padStatus{position:absolute;top:calc(var(--top) + clamp(43px,4.6cqw,74px));right:var(--right);background:#0b1130e6;
+  color:#76ffbb;font:clamp(14px,1.5cqw,23px) Torque;text-transform:uppercase;clip-path:var(--edge);padding:.38em .86em}
+.padStatus:empty,.picks:empty{display:none}
+.padAccess{font-family:Body;color:#ffd675;font-size:.95em;text-transform:none;text-align:center;line-height:1.15}
+.padStatus:has(.padAccess){max-width:min(28cqw,21em)}
+.padTag{display:inline-flex;color:var(--color);gap:.3em;margin-right:.65em}
+.padTag svg,.padGuide svg{width:1.3em;height:1.3em}
+.padGuide{font-size:clamp(12px,min(2.4cqh,2.1cqw),23px);color:#e0e9ff}
+.padGuide b{display:flex;align-items:center;color:#8ae4ff;background:#0b122f;border:1px solid #536a9d;padding:.12em .42em;font-family:Torque;line-height:1.1;white-space:nowrap}
+.padGuide b svg{width:.9em;height:1.1em}
+.padGuide span:not(:last-child){margin-right:.72em}
+.picks{flex-wrap:wrap;font:clamp(13px,min(3cqh,2.4cqw),27px) Torque}
+.picks span{background:#0b112e;padding-right:.8em;clip-path:var(--edge)}
+.picks b{color:var(--ink);background:var(--color);padding:.18em .5em;font-weight:normal}
+@container arena (max-aspect-ratio:1/1){
+  .padStatus{top:auto;bottom:max(1.2cqh,var(--safe-b));right:50%;transform:translateX(50%);white-space:nowrap}
+  .padStatus:has(.padAccess){max-width:95cqw;font-size:min(3.2cqw,1.85cqh)}
+  .padGuide{font-size:min(3.45cqw,2.1cqh);gap:.32em}
+  .padGuide span:not(:last-child){margin-right:.38em}
+  .picks{font-size:3.85cqw}
+}
+@container arena (max-height:335px) and (orientation:landscape){
+  .padStatus{font-size:12px;padding:.24em .65em}
+  .padGuide{font-size:11px}
+}
 .drops{margin-top:1em;border-color:#ffc942}
 .itemList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:.9em 1.1em;margin-top:1em}
 .itemList>div{display:flex;align-items:center;gap:.8em;color:#d9e3ff;line-height:1.16}

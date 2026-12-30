@@ -167,11 +167,12 @@
     'roniSelect roniJump yoyo orbit walk reel zip trick ' +
     'toniSelect toniJump riff shred slide chord stage amp ' +
     'itemDrop collect superDrop charged superStart superFire superHit hammer hammerDown rocket block thunder ' +
+    'guardUp guardHit guardBreak ' +
     'karhuSelect karhuJump knuckle heave stomp clap bound guard counter').split(' '));
   const stable = new Set('move confirm back pause resume ready count go win respawn record kipinaSelect karhuSelect roniSelect toniSelect charged superStart'.split(' '));
   const accents = {ko: .46, win: .62, launch: .18, go: .23, perfect: .17, parry: .095,
     overtime: .6, counter: .19, record: .24, superDrop:.18, charged:.23,
-    superStart:.72, superFire:.68, superHit:.52, hammerDown:.11};
+    superStart:.72, superFire:.68, superHit:.52, hammerDown:.11, guardBreak:.31};
 
   function sound(name) {
     if (cache.has(name)) return cache.get(name);
@@ -324,6 +325,17 @@
       case 'hammerDown':brass(0,.94);thump(6,.64,233);ring(3,239,.13,921);break;
       case 'rocket':crack(0,.58);air(0,320,.49,1680,207);chip(0,231,.18,264,872);break;
       case 'block':ring(0,275,.22,932);chip(2,118,.21,381,873);air(0,61,.38,3970,980);break;
+      case 'guardUp':
+        // A short intake followed by the elastic thrum of the barrier.
+        air(0,124,.28,380,1770,16);layer(4,156,.22,158,492,9,3);
+        layer(32,170,.11,836,716,4);break;
+      case 'guardHit':
+        crack(0,.41);thump(1,.32,116);
+        chip(3,107,.26,542,131,3);ring(13,145,.17,806);break;
+      case 'guardBreak':
+        // The same thrum collapses, scattering bright glass fragments.
+        impact(.72);layer(0,326,.33,492,52,3,3);
+        shards(10,.94);shards(109,.62);air(29,409,.35,3080,171,29);break;
       case 'thunder':arc(0,123,1,1090,118);thump(29,.72,249);air(15,370,.53,810,124);break;
       case 'move':
         chip(0,46,.18,640,410);

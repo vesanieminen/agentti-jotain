@@ -493,6 +493,15 @@
         elbow2=[10,-16];
         hand1=[-13,-15];elbow1=[-8,-15];
       }
+    } else if(action==='block'){
+      rear=[-12,0,2];front=[9,0,3];x=-3;y=-8;nx=-1;ny=-18;tilt=.12;
+      if(isCone){
+        setPole(-12,-5,13,-27,.58,1,true,.47,.8);
+        elbow1=[-8,-10];elbow2=[7,-12];
+      }else{
+        ear=false;gun=[11,-19,-1.22,0];elbow2=[8,-11];
+        hand1=[8,-17];elbow1=[-3,-10];
+      }
     } else if(action==='hurt') {
       const u=clamp(1-f/20);
       x=0;y=-11; nx=-5-2*u;ny=-20;tilt=-.4*u-.11;
@@ -1180,6 +1189,11 @@
         glint(21,-24,17-f);flurry(21,-24,f);
       };
       else if(wind>.6)effect=()=>snow(near[0],near[1],5,f);
+    }else if(action==='block'){
+      // Plant both skates. Karhu raises the brass mitts like a boxer's guard.
+      rear=[-13,0,2];front=[10,0,3];x=-3;y=-10;nx=bear?-3:1;ny=-20;tilt=.11;
+      near=bear?[-2,-20,.32]:[9,-24];far=bear?[12,-22,-.27]:[14,-20];
+      nearElbow=bear?[-10,-13]:[0,-14];farElbow=[9,-13];
     }else if(action==='guard'){
       const u=hold(-1,3,17,36);
       y=-12+4*u;ny=-24+5*u;nx=2*u;tilt=.08;
@@ -1647,6 +1661,14 @@
           glint(11,-20,3+f%4);
         };
       }else if(wind>.44)effect=()=>glint(-7,-12,round(6*wind));
+    }else if(action==='block'){
+      rear=[-12,0,2];front=[10,0,4];x=-3;y=-9;nx=-1;ny=-20;tilt=.14;
+      if(blue){
+        guitarPose=[6,-10,-1.23];fret=13;strum=0;
+      }else{
+        near=[8,-19];nearElbow=[-3,-11];
+        far=[13,-20];farElbow=[9,-12];disk=[14,-12];slack=null;
+      }
     }else if(action==='amp'){
       const wind=hold(0,6,7,10),u=hold(6,9,19,33);
       nx=1-3*wind+4*u;ny=-25-3*wind+6*u;y=-13+4*u;tilt=.23*u-.16*wind;

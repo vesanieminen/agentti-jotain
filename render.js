@@ -323,11 +323,76 @@
     c.save();c.translate(round(p.x),round(p.y));
     if(p.ground&&!ghost)rainShadow(p);
     if(p.invuln && !ghost)c.globalAlpha=p.shield?(.61+.32*sin(t*.4)):.65;
-    if(p.action==='hurt'&&p.frame<3&&!ghost){
+    if(p.action==='hurt'&&p.frame<3&&!p.guardBreak&&!ghost){
       c.globalCompositeOperation='lighter';
     }
     Fighters.draw(c,p,t);
     c.restore();
+  }
+  // The lens shrinks as the guard drains. The rim cracks at half charge
+  // and again at a quarter, so pressure is visible without relying on hue.
+  const guardColors=['#60fff5','#ffcb45','#ff586e'];
+  const guardStage=hp=>hp>50?0:hp>25?1:2;
+  const guardRadius=hp=>43+hp*.14;
+  const guardLenses=[];
+  function guardLens(stage){
+    if(guardLenses[stage])return guardLenses[stage];
+    const tile=guardLenses[stage]=document.createElement('canvas');
+    tile.width=tile.height=60;
+    const ctx=tile.getContext('2d'),rim=guardColors[stage];
+    const deep=['#1677ff','#ed6c20','#ec1954'][stage];
+    // Opaque edge and two specular crescents, clear across the face.
+    for(let i=0;i<60;i++)for(let j=0;j<60;j++){
+      const x=i-29.5,y=j-29.5,r=hypot(x,y);
+      if(r>30)continue;
+      const gleam=x+y<-32||x+y>37;
+      ctx.fillStyle=r>29?dark:r>27?gleam?white:rim:r>25?deep+'ce':
+        r>23&&gleam?rim+'a9':r>20?deep+'37':rim+'0b';
+      ctx.fillRect(i,j,1,1);
+    }
+    ctx.fillStyle='#edffff';ctx.fillRect(15,11,5,2);ctx.fillRect(13,13,5,2);
+    ctx.fillRect(12,15,3,2);ctx.fillRect(10,19,2,2);
+    // Two branched fractures start at opposite edges of the lens.
+    for(let i=0;i<stage;i++){
+      if(i){ctx.translate(60,60);ctx.rotate(PI)}
+      for(const d of [0,1]){
+        ctx.fillStyle=d?white:dark;
+        for(const [x,y] of [[55,17],[54,19],[52,21],[50,22],[49,23],[50,25],
+            [50,27],[48,28],[46,29],[44,31],[51,27],[53,29],[54,30]]){
+          ctx.fillRect(x,y-d,2,2);
+        }
+      }
+    }
+    return tile;
+  }
+  function drawGuard(p,t,still){
+    const stage=guardStage(p.guardHP),rim=guardColors[stage];
+    const flash=still?0:p.guardFlash/8;
+    const r=round(guardRadius(p.guardHP)+flash*3),ry=min(r,52);
+    c.save();c.translate(round(p.x),round(p.y)-46);c.scale(p.dir,1);
+    // A flat floor reflection anchors the bubble on narrow decks.
+    const base=round(r*.56);
+    rect(-base,45,2*base,3,rim);rect(-14,45,28,2,white);
+    c.drawImage(guardLens(stage),-r,-ry,2*r,2*ry);
+    if(flash){
+      c.globalAlpha=flash*.7;c.globalCompositeOperation='lighter';
+      c.drawImage(guardLens(stage),-r,-ry,2*r,2*ry);
+      c.globalAlpha=1;c.globalCompositeOperation='source-over';
+    }
+    if(!still){
+      const a=t*.053+p.id;
+      const x=cos(a)*r*.93,y=sin(a)*ry*.93;
+      rect(x-6,y-1,12,3,white);rect(x-1,y-6,3,12,white);
+    }
+    c.restore();
+  }
+  function dizzy(p,t){
+    for(let i=0;i<3;i++){
+      const a=i*PI*2/3+t*.15;
+      const x=p.x+cos(a)*31,y=p.y-(p.kind==='agent'?85:92)+sin(a)*6;
+      rect(x-9,y-4,18,8,dark);rect(x-5,y-8,10,16,dark);
+      rect(x-7,y-2,14,4,'#ffb61d');rect(x-3,y-6,6,12,'#ffdf3c');rect(x-2,y-2,4,4,white);
+    }
   }
   // Alternate the title bouts during idle play. Dissolve the fighters in
   // small squares at the handoff so the stage never flashes or cuts away.
@@ -421,6 +486,12 @@
       case 'block':
         scatter(x,y-44,19,frost,7,.13,0,18);
         bursts.push({x,y:y-44,left:12,color:'#95fff6',ring:true});break;
+      case 'guardHit':
+        bursts.push({x:x+e.side*guardRadius(p.guardHP),y:y-46,left:10,guardHit:true,
+          color:guardColors[guardStage(p.guardHP)],angle:dir*.17});
+        break;
+      case 'guardBreak':
+        bursts.push({x,y:y-44,left:21,shatter:true});shake=max(shake,6);break;
       case 'thunder':
         bursts.push({x,y:y-51,tx:e.toX,ty:e.toY,left:14,arc:true});
         scatter(e.toX,e.toY,22,voltage,6,.12);break;
@@ -561,7 +632,22 @@
     }
     c.globalAlpha=1;
     for(const b of bursts){
-      if(b.arc){
+      if(b.guardHit){
+        star(b.x,b.y,still?13:3+b.left*3,b.color,b.angle);
+      }else if(b.shatter){
+        if(still)continue;
+        const k=1-b.left/21;
+        for(let i=0;i<20;i++){
+          const a=i*2.4,r=43+k*(36+14*(i%6)),size=round(3*(1-k));
+          const x=b.x+cos(a)*r,y=b.y+sin(a)*r+55*k*(k-.8);
+          if(i%2)rect(x,y,2*size,2*size,white);
+          else{
+            c.save();c.translate(x,y);c.rotate(a+5*k);
+            path([-size*4,-size,0,-2*size,5*size,size,-size,2*size],i%4?'#ff466e':'#ffb941');
+            path([-size*4,-size,0,-2*size,5*size,size],white);c.restore();
+          }
+        }
+      }else if(b.arc){
         c.save();c.globalAlpha=min(1,b.left/6);
         const n=Math.ceil(hypot(b.x-b.tx,b.y-b.ty)/5);
         for(let i=0;i<=n;i++){
@@ -687,7 +773,12 @@
     const live=game.players.filter(p=>p.stocks&&!p.respawn);
     for(let i=live.length-1;i>=0;i--)if(live[i].cpu)fighter(live[i],game.tick);
     for(let i=live.length-1;i>=0;i--)if(!live[i].cpu)fighter(live[i],game.tick);
-    for(const p of live)PowerArt.wear(c,p,game.clock,still);
+    for(const p of live){
+      // The passive shield ring resumes once the active barrier drops.
+      if(p.action!=='block'||p.power?.kind!=='shield')PowerArt.wear(c,p,game.clock,still);
+      if(p.action==='block')drawGuard(p,game.tick,still);
+      if(p.guardBreak)dizzy(p,still?0:game.tick);
+    }
     const all=game.lavaMode||game.players.length>2||intro>0||game.players[0].kind===game.players[1]?.kind;
     const scale=tagScale(u),limit=W/(2*u)-30*scale;
     // In a solo climb the crown doubles as the player marker. In a party
@@ -788,6 +879,22 @@
       c.restore();
     }
   }
+  // Mounted on the plate's upper edge, separate from the pickup timer.
+  // The red bar counts down the stun in place of the depleted guard.
+  function guardMeter(p){
+    const broken=p.guardBreak>0;
+    const hp=broken?p.guardBreak/72:p.guardHP/100;
+    const hue=guardColors[guardStage(p.guardHP)];
+    path([50,1,55,-4,184,-4,175,10,57,10],dark);
+    path([57,-2,63,-3,69,-2,69,4,63,9,57,4],hue);
+    if(broken)path([64,-4,66,-4,64,1,66,2,61,9,62,4,60,3],dark);
+    else path([59,0,63,-1,63,6,59,3],white);
+    for(let i=0;i<5;i++){
+      const x=73+i*20,w=18*clamp(hp*5-i,0,1);
+      rect(x,0,18,6,'#323258');rect(x,0,w,6,hue);
+      rect(x,0,w,2,'#ffffff82');
+    }
+  }
   function hud(game,t,layout,teamMode,lang){
     const roster=game.players,n=roster.length;
     const {u,top,cols,margin,left,span,hudWidth,hu,safeTop,line,lowTimer}=layout;
@@ -806,6 +913,7 @@
       if(!p.power||!p.stocks){
         c.save();c.translate(-4,-7);c.scale(2.15,2.15);Fighters.portrait(c,p.kind,1,t,p.variant);c.restore();
       }
+      if(p.stocks&&!p.respawn&&(p.action==='block'||p.guardHP<100))guardMeter(p);
       c.restore();
       if(p.power&&p.stocks){
         const {kind,duration,left,charges}=p.power,mid=flip?209:31;
@@ -936,16 +1044,20 @@
       if(flare>.009&&!still&&shakeOn){c.globalAlpha=flare;rect(0,0,W,H,'white');c.globalAlpha=1}
       hud(game,t,layout,teamMode,lang);
       if(intro>0){
-        if(!touch&&(game.solo||game.players[1]?.cpu&&game.players.length===2)&&!Controls.padCount()){
+        const pad=Controls.joined()>0;
+        if(!touch&&(pad&&!game.lavaMode||game.solo||game.players[1]?.cpu&&game.players.length===2)){
           c.save();
           const scale=min(W/770,H/445);
           c.translate(W/2,H*.735);c.scale(scale,scale);
           c.globalAlpha=min(1,intro/13);
-          path([-222,14,-213,-14,222,-14,213,14],dark);
-          const controls=game.lavaMode?(lang==='fi'?'VÄLI   HYPPÄÄ KAHDESTI     •     SININEN TASO   SUPERHYPPY':'SPACE   DOUBLE JUMP     •     BLUE SPRINGS   SUPER JUMP'):
-            lang==='fi'?'A D  LIIKU      VÄLI  HYPPY      F  ISKU      G  ERIKOIS      H  VÄISTÖ':
-            'A D   MOVE      SPACE   JUMP      F   ATTACK      G   SPECIAL      H   DODGE';
-          text(controls,0,1,16,white,'Torque','center',405);
+          const jump=pad?'A':lang==='fi'?'VÄLI':'SPACE';
+          const controls=game.lavaMode?jump+(lang==='fi'?'   HYPPÄÄ KAHDESTI     •     SININEN TASO   SUPERHYPPY':'   DOUBLE JUMP     •     BLUE SPRINGS   SUPER JUMP'):
+            pad?(lang==='fi'?'A  HYPPY     X  ISKU     B  ERIKOIS     LB/RB  VÄISTÖ     LT/RT  TORJUNTA':
+              'A  JUMP     X  ATTACK     B  SPECIAL     LB/RB  DODGE     LT/RT  BLOCK'):
+            lang==='fi'?'A D  LIIKU     VÄLI  HYPPY     F  ISKU     G  ERIKOIS     H  VÄISTÖ     R  TORJUNTA':
+            'A D   MOVE     SPACE   JUMP     F   ATTACK     G   SPECIAL     H   DODGE     R   BLOCK';
+          path([-250,14,-241,-14,250,-14,241,14],dark);
+          text(controls,0,1,16,white,'Torque','center',458);
           c.restore();
         }
         const k=intro<=24?intro/24:((intro-24)%36)/36;

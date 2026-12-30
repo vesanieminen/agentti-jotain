@@ -3,12 +3,12 @@
 (() => {
   'use strict';
   const bindings=[
-    ['KeyA','KeyD','KeyW','KeyS','Space','KeyF','KeyG','KeyH'],
-    ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyM','KeyJ','KeyK','KeyL'],
-    ['Digit1','Digit3','Digit2','Digit4','KeyZ','KeyX','KeyC','KeyV'],
-    ['Numpad4','Numpad6','Numpad8','Numpad5','Numpad0','Numpad1','Numpad2','Numpad3']
+    ['KeyA','KeyD','KeyW','KeyS','Space','KeyF','KeyG','KeyH','KeyR'],
+    ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyM','KeyJ','KeyK','KeyL','KeyU'],
+    ['Digit1','Digit3','Digit2','Digit4','KeyZ','KeyX','KeyC','KeyV','KeyB'],
+    ['Numpad4','Numpad6','Numpad8','Numpad5','Numpad0','Numpad1','Numpad2','Numpad3','NumpadDecimal']
   ];
-  const btnNames=['jump','attack','special','dodge'];
+  const btnNames=['jump','attack','special','dodge','block'];
   const keys=new Set(),taps=new Set(),touchPads=new Map(),touchTaps=new Set();
   const stick=document.querySelector('#stick'),touch=document.querySelector('#touch');
   // Keep the stick and buttons usable at the edges without hiding a fighter.
@@ -29,7 +29,7 @@
     }
   }
   let sx=0,sy=0,finger,gameActive=false,onPause,onMenu;
-  let pads=[],mapping=[],order=[],states=new Map();
+  let claimed=[],mapping=[],order=[],states=new Map(),onPicks,unavailable=false;
   function clear(){
     taps.clear();keys.clear();touchPads.clear();touchTaps.clear();
     for(const state of states.values())state.taps.clear();
@@ -37,8 +37,8 @@
     stick.lastElementChild.style.transform='';
     touch.querySelectorAll('.on').forEach(n=>n.classList.remove('on'));
   }
-  function setup(pause,menu){
-    onPause=pause;onMenu=menu;
+  function setup(pause,menu,picks){
+    onPause=pause;onMenu=menu;onPicks=picks;
     window.addEventListener('keydown',e=>{
       if(e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return;
       SFX.unlock();
@@ -112,51 +112,88 @@
     assignPads();
   }
   function assignPads(){
-    // Keep connected pads with their players. A replacement can use P1's
-    // vacant spot even if its browser index changed on reconnect.
-    const connected=new Set(pads.map(p=>p.index));
-    for(const pad of pads){
-      if(mapping.includes(pad.index))continue;
-      const target=order.find(i=>!connected.has(mapping[i]));
-      if(target!=null)mapping[target]=pad.index;
+    // Keep players who have actually used their pad in their seats. Idle
+    // devices (including virtual controllers) never reserve a player.
+    for(const i of order)if(!claimed.includes(mapping[i]))mapping[i]=undefined;
+    for(const index of claimed){
+      if(mapping.includes(index))continue;
+      const target=order.find(i=>mapping[i]==null);
+      if(target!=null)mapping[target]=index;
     }
   }
-  const pressed=(p,n)=>!!p.buttons[n]?.pressed;
-  const axis=(p,n,back,fwd)=>pressed(p,back)?-1:pressed(p,fwd)?1:
-    Math.abs(p?.axes?.[n]||0)>.38?Math.sign(p.axes[n]):0;
+  const pressed=(p,n)=>{
+    const b=p.buttons?.[n];
+    return !!b?.pressed||(b?.value??b)>=.5;
+  };
+  function axis(p,n,back,fwd){
+    if(pressed(p,back))return -1;
+    if(pressed(p,fwd))return 1;
+    const stick=p.axes?.[n]||0;
+    if(Math.abs(stick)>.38)return Math.sign(stick);
+    // Some unmapped USB controllers expose the D-pad as a second pair of axes.
+    const hat=p.mapping!=='standard'&&p.axes?.[6+n];
+    return Math.abs(hat)>.75&&Math.abs(hat)<=1?Math.sign(hat):0;
+  }
+  let denied=false;
+  function connectedPads(){
+    if(denied)return [];
+    const get=navigator.getGamepads||navigator.webkitGetGamepads;
+    try{
+      unavailable=!get;
+      return Array.from(get?.call(navigator)||[]).filter(p=>p&&p.connected!==false);
+    }catch(error){
+      // Some cross-origin players expose the API but deny permission.
+      // Avoid raising a new permissions-policy violation every frame.
+      denied=error.name==='SecurityError';
+      unavailable=true;
+      return [];
+    }
+  }
   function poll(){
     const wasPlaying=gameActive;
-    try{pads=Array.from(navigator.getGamepads?.()||[]).filter(p=>p&&p.connected!==false)}catch{pads=[]}
-    if(!pads.length&&!states.size)return;
-    if(gameActive&&(pads.length!==states.size||pads.some(p=>!states.has(p.index)))){
-      if(mapping.some(i=>states.has(i)&&!pads.some(p=>p.index===i)))onPause();
-      if(gameActive)assignPads();
-    }
-    // Use browser indices rather than positions in the compacted list. A
-    // controller can disappear while another is holding a menu button.
-    const updated=new Map();
-    let next;
-    for(const p of pads){
+    const devices=connectedPads();
+    if(!devices.length&&!states.size)return;
+    const indices=devices.map(p=>p.index);
+    if(gameActive&&mapping.some(i=>states.has(i)&&!indices.includes(i)))onPause();
+    const previous=claimed.length;
+    claimed=claimed.filter(i=>indices.includes(i));
+    const updated=new Map(),commands=[];
+    for(const p of devices){
       const old=states.get(p.index),x=axis(p,0,14,15),y=axis(p,1,12,13);
-      const menu={start:pressed(p,9),ok:pressed(p,0),cancel:pressed(p,1),
+      const menu={claim:pressed(p,8),start:pressed(p,9),ok:pressed(p,0),cancel:pressed(p,1),
+        prev:pressed(p,4)||pressed(p,2),next:pressed(p,5)||pressed(p,3),
         left:x<0,right:x>0,up:y<0,down:y>0};
+      const raw=[menu.ok||pressed(p,3),pressed(p,2),menu.cancel,
+        pressed(p,4)||pressed(p,5),pressed(p,6)||pressed(p,7)];
+      const key=Object.keys(menu).find(k=>menu[k]&&!old?.menu[k]);
+      if(key||raw.some(Boolean)){
+        if(!gameActive&&key==='claim'){
+          claimed=[p.index,...claimed.filter(i=>i!==p.index)];
+        }else if(!claimed.includes(p.index))claimed.push(p.index);
+      }
       if(gameActive){
-        if(menu.start&&!old?.menu.start)next='start';
-      }else if(!next)next=Object.keys(menu).find(k=>menu[k]&&!old?.menu[k]);
-      // Suppress A/B held across a menu selection until their next press.
-      const blockA=menu.ok&&(!gameActive||old?.blockA);
-      const blockB=menu.cancel&&(!gameActive||old?.blockB);
-      const held=[menu.ok&&!blockA||pressed(p,3),pressed(p,2),
-        menu.cancel&&!blockB,[4,5,6,7].some(i=>pressed(p,i))];
+        if(menu.start&&!old?.menu.start)commands.push({index:p.index,key:'start'});
+      }else if(key)commands.push({index:p.index,key});
+      // A held picker, join or resume button must not attack on the first frame.
+      const suppressed=raw.map((down,j)=>down&&(!gameActive||old?.suppressed[j]));
+      const held=raw.map((down,j)=>down&&!suppressed[j]);
       const taps=old?.taps||new Set();
       if(gameActive)held.forEach((down,j)=>{if(down&&!old?.held[j])taps.add(j)});
-      updated.set(p.index,{menu,blockA,blockB,x,y,held,taps});
+      updated.set(p.index,{menu,suppressed,x,y,held,taps});
     }
+    // The browser's index is a connection identifier, not a player number.
+    // Use one activity order for lobby hints, simultaneous picks and matches.
+    if(gameActive&&previous!==claimed.length)assignPads();
     states=updated;
-    if(!next||wasPlaying!==gameActive)return;
+    if(!commands.length||wasPlaying!==gameActive)return;
     SFX.unlock();
-    if(gameActive||next==='cancel')onPause();
-    else onMenu(next==='start'?'ok':next);
+    if(gameActive)return onPause();
+    for(const cmd of commands)cmd.port=claimed.indexOf(cmd.index);
+    if(onPicks?.(commands))return;
+    // Ordinary menus share focus. Only a single event can change screens.
+    const key=commands.find(c=>!['prev','next','claim'].includes(c.key))?.key;
+    if(key==='cancel')onPause();
+    else if(key)onMenu(key==='start'?'ok':key);
   }
   function read(players){
     const held=k=>keys.has(k)||taps.has(k);
@@ -175,12 +212,13 @@
       });
       // Up is also a jump shortcut when used alone. Dedicated jump buttons
       // let pad and touch players aim up independently.
-      if(held(b[2])&&!result.special&&!result.attack&&!result.dodge)result.jump=true;
+      if(held(b[2])&&!result.special&&!result.attack&&!result.dodge&&!result.block)result.jump=true;
       return result;
     });
     taps.clear();touchTaps.clear();
     for(const state of states.values())state.taps.clear();
     return input;
   }
-  window.Controls={setup,activate,poll,read,clear,resize,fadeNear,padStart,padCount:()=>pads.length};
+  window.Controls={setup,activate,poll,read,clear,resize,fadeNear,padStart,
+    padCount:()=>states.size,joined:()=>claimed.length,unavailable:()=>unavailable};
 })();

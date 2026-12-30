@@ -1,7 +1,7 @@
 /* VÄISTÄ! — fixed 60 Hz simulation. Pixel coordinates use the bridge deck as y=0.
    No renderer, clock or DOM dependencies. To replay a match, reuse its seed
    and feed the same sequence of held button states into Arena.step().
-   Buttons are {x,y,jump,attack,special,dodge}, indexed by player id.
+   Buttons are {x,y,jump,attack,special,dodge,block}, indexed by player id.
    Read events once after each call, including any hitstop frames. */
 (() => {
   'use strict';
@@ -16,7 +16,7 @@
     yoyo:22, orbit:24, walk:25, reel:33, zip:26, trick:30,
     riff:24, shred:26, slide:24, chord:35, stage:29, amp:34,
     knuckle:27, heave:28, stomp:34, clap:36, bound:29, guard:38};
-  const cooldowns = ['gun','evade','invuln','drop','boostCD','signCD','shield'];
+  const cooldowns = ['gun','evade','invuln','drop','boostCD','signCD','shield','guardFlash','guardRest'];
   const keys = ['jump','dodge','attack','special'];
   const alive = p => p.stocks > 0 && !p.respawn;
   // Up, neutral, down. Keep the primary jump arc consistent so every
@@ -81,6 +81,9 @@
   const attackSounds = {upper:'slash',kick:'combo'};
 
   function pose(p, action) {
+    // Both recovering naturally and taking a hit end the break stun. Leave
+    // enough energy to defend again, without rewarding a deliberate break.
+    if (p.guardBreak) { p.guardBreak=0; p.guardHP=40; }
     p.action = action;
     p.frame = 0;
     p.hook = null;
@@ -91,6 +94,7 @@
     Object.assign(p,{x,y,dir:x>0?-1:1, vx:0,vy:0,ground:true,
       coyote:6,airJump:true,airDodge:true,recovery:true,rising:false,
       damage:0,stun:0,respawn:0,lastHit:-1,lastFrame:-1000,
+      guardHP:100,guardBreak:0,
       power:null,chill:0,queued:{},held:{},control:{x:0,y:0},tagged:new Set(),ai:{plan:0,x:0,y:0}});
     for (const k of cooldowns) p[k] = 0;
     pose(p,'idle');
@@ -242,7 +246,8 @@
 
     useSuper(){
       for(const p of this.players){
-        if(!alive(p)||p.power?.kind!=='super'||!FREE.has(p.action)||p.stun)continue;
+        if(!alive(p)||p.power?.kind!=='super'||p.stun||p.ground&&p.held.block)continue;
+        if(!FREE.has(p.action)&&p.action!=='block')continue;
         const request=p.queued.special;
         if(p.cpu?this.clock-p.power.since<45:!request||request.y!==0)continue;
         const target=this.nearestEnemy(p);
@@ -275,10 +280,10 @@
 
     powerAttack(p){
       const item=p.power;
-      if(!item||p.stun)return;
+      if(!item||p.stun||p.action==='block')return;
       if(item.kind==='magnet'){
         for(const q of this.players){
-          if(!alive(q)||p.team===q.team||q.invuln||q.stun||abs(q.y-p.y)>90)continue;
+          if(!alive(q)||p.team===q.team||q.invuln||q.stun||q.action==='block'||abs(q.y-p.y)>90)continue;
           const dx=p.x-q.x;
           // Overcome idle ground friction, but let rivals run against the pull.
           const tug=q.ground&&q.control.x!==-sign(dx)?2.7:1.55;
@@ -346,6 +351,8 @@
     sample(p,input) {
       const x = sign(input.x || 0), y = sign(input.y || 0);
       p.control = {x,y};
+      // Solo courses have no opponents. Keep their four-button tapes exact.
+      p.held.block=!this.solo && !!input.block;
       for (const k of keys) {
         if (input[k] && !p.held[k]) p.queued[k] = {x,y,left:k==='jump'?8:6};
         p.held[k] = !!input[k];
@@ -393,6 +400,17 @@
       // connect on the same tick, independent of order in the player list.
       for (const p of this.players) if (alive(p)) this.melee(p);
       this.shots = this.shots.filter(b=>this.bullet(b));
+      // Every contact in the same frame hits the same shield, even when
+      // the first would have broken it. No fighter gets ordering priority.
+      for (const p of this.players) if (p.action==='block' && !p.guardHP) {
+        pose(p,'hurt');
+        p.queued={};
+        p.stun=p.guardBreak=72;
+        p.guardFlash=0;
+        p.vx=p.vy=0;
+        this.freeze=Math.max(this.freeze,5);
+        this.emit('guardBreak',p);
+      }
       for (const [q,h] of this.hits) this.hurt(q,h);
       if (this.lavaMode) return this.course.resolve(this);
       for (const p of this.players) {
@@ -443,6 +461,16 @@
         p.vx=x?approach(p.vx,x*7.5,2.4):p.vx;
         pose(p,'jump');
         this.emit('jump',p,{double:!first});
+      }
+      if (p.held.block && p.ground) {
+        if (p.action!=='block') {
+          pose(p,'block');
+          p.vx=0;
+          this.emit('guardUp',p);
+        }
+        delete q.attack;
+        delete q.special;
+        return;
       }
       const s=q.special;
       const a=q.attack || (p.held.attack && !p.cpu ? {x,y} : null);
@@ -499,17 +527,19 @@
       if (p.coyote && !p.ground) p.coyote--;
       p.frame++;
       if ((p.action==='hurt' && !p.stun) || p.frame>=LENGTH[p.action]) pose(p,'idle');
+      if (p.guardBreak) p.guardBreak=p.stun;
+      if (p.action==='block' && (!p.held.block || !p.ground)) pose(p,'idle');
       // A directional strike on a suspended platform should land on it.
       // Only a down input without an action drops through.
       if (FREE.has(p.action) && p.ground && p.y<0 && !p.drop && y>0 &&
-          !p.queued.jump && !p.queued.attack && !p.queued.special && !p.held.attack) {
+          !p.queued.jump && !p.queued.attack && !p.queued.special && !p.held.attack && !p.held.block) {
         p.drop=12; p.ground=false; p.coyote=0;
         p.y+=1; p.vy=2;
       }
       // Successful strikes may be jump- or dodge-cancelled during recovery.
       const cancel = (p.connected && p.frame>=(p.action==='guard'?22:LENGTH[p.action]-7) && (p.queued.jump || p.queued.dodge)) ||
          (p.action==='dodge' && this.tick-p.perfect<12 && p.frame>=8);
-      if (FREE.has(p.action) || cancel) this.act(p);
+      if (FREE.has(p.action) || p.action==='block' || cancel) this.act(p);
       for (const k of keys) if (p.queued[k] && --p.queued[k].left===0) delete p.queued[k];
 
       const state=p.action, t=p.frame, free=FREE.has(state);
@@ -534,7 +564,17 @@
         p.vx+=p.dir*2.7;
       }
 
-      if (p.stun) {
+      if (state==='block') {
+        p.guardHP=Math.max(0,p.guardHP-.5);
+        p.guardRest=24;
+      } else if (!p.guardBreak && !p.guardRest && p.guardHP<100) {
+        p.guardHP+=.5;
+      }
+
+      if (state==='block' || p.guardBreak) {
+        // Braced feet ignore steering, including down through a platform.
+        p.vx=0; p.vy+=.76;
+      } else if (p.stun) {
         // Directional influence. Reduce knockback by leaning back, or drift
         // out of a juggle without cancelling the momentum of a big launch.
         p.vx=p.vx*.985 + x*.145;
@@ -612,7 +652,7 @@
         if (next!==p.action) pose(p,next);
       }
       const board=this.stage.sign;
-      if (board && p.stun && !p.signCD && board.y<this.lavaY && abs(p.x-board.x)<46 && abs(p.y-board.y-43)<40) {
+      if (board && p.stun && !p.guardBreak && !p.signCD && board.y<this.lavaY && abs(p.x-board.x)<46 && abs(p.y-board.y-43)<40) {
         p.vx=this.signDir*clamp(Math.hypot(p.vx,p.vy)*1.12,12,26);
         p.vy=-8; p.signCD=32;
         this.emit('sign',p,{dir:this.signDir,x:board.x,y:board.y});
@@ -744,6 +784,16 @@
 
     contact(q,h) {
       if (q.invuln) { this.evaded(q); return; }
+      // A held guard takes pressure before spending a Shield pickup charge.
+      // Only a successful hit can inflict frost, pulls or other move effects.
+      if (q.action==='block') {
+        const damage=h.p.power?.kind==='fury'?Math.ceil(h.damage*1.5):h.damage;
+        q.guardHP=Math.max(0,q.guardHP-2*damage);
+        q.guardFlash=8;
+        this.freeze=Math.max(this.freeze,2);
+        this.emit('guardHit',q,{attacker:h.p.id,side:-h.dir});
+        return;
+      }
       if(q.power?.kind==='shield'){
         this.emit('block',q);
         if(--q.power.charges===0)q.power=null;
@@ -881,7 +931,7 @@
         u.goal=null;
       }
       if (u.plan-->0) {
-        return {x:u.x,y:u.y,jump:u.keepJump && p.vy<0};
+        return {x:u.x,y:u.y,jump:u.keepJump && p.vy<0,block:u.block};
       }
       let q, dist=Infinity;
       for (const t of this.players) {
@@ -909,7 +959,11 @@
         }
       }
       if (ready && (danger||incoming) && this.random()<[.14,.42,.66][d]) {
-        if (bear && this.random()<.71) { go.special=true; go.y=1; }
+        if (p.ground && p.guardHP>=50 && (p.evade || this.random()<.36)) {
+          go.block=true; go.x=go.y=0;
+          u.plan=danger?19:12;
+        }
+        else if (bear && this.random()<.71) { go.special=true; go.y=1; }
         else if (roni && danger) { go.special=true; go.y=1; }
         else if (toni && danger && p.ground && ahead>165 && q.kind==='agent') { go.attack=true; go.y=1; }
         else if (skater && danger && !p.evade && ahead>200 && q.kind==='agent') go.special=true;
@@ -972,7 +1026,7 @@
         if (go.dodge) { go.x=inward; go.dodge=false; }
       }
       if (p.rising && p.vy<0) go.jump=true;
-      u.x=go.x; u.y=go.y; u.keepJump=!!go.jump;
+      u.x=go.x; u.y=go.y; u.keepJump=!!go.jump; u.block=!!go.block;
       if (go.attack || go.special) u.x=gap<80?0:go.x;
       if (agent && go.attack && !go.y && room>180 && gap<335) u.x=-toward;
       if (go.dodge || go.jump) u.plan=Math.min(7,u.plan);

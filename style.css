@@ -762,8 +762,8 @@ h1{font-size:clamp(31px,6.6cqh,76px);letter-spacing:.01em;text-shadow:.05em .07e
 .padLaunch svg{color:#86eaff}
 .padLaunch[data-count]:not([data-count=""]) span:after{content:attr(data-count);color:#65ffb3;margin-left:.45em}
 .padLaunch[data-count]:not([data-count=""]) svg{color:#65ffb3}
-#ui>.padLaunch,.screen>.padLaunch{position:absolute;top:calc(var(--top) + clamp(43px,4.6cqw,74px));right:var(--right)}
-.screen>.padLaunch{top:var(--top)}
+.inputTools{position:absolute;top:calc(var(--top) + clamp(43px,4.6cqw,74px));right:var(--right)}
+.screen>.inputTools{top:var(--top)}
 .headTools{display:flex;gap:.45em}
 .headTools .smallBtn.square{min-width:2.4em}
 .padSetup .head{margin-block:auto clamp(9px,2.4cqh,30px)}
@@ -817,7 +817,7 @@ h1{font-size:clamp(31px,6.6cqh,76px);letter-spacing:.01em;text-shadow:.05em .07e
 .padNumbers b{font:1.1em Torque;color:#84e2ff}
 .padNumbers span{font:bold .92em monospace;color:#e4ecff;white-space:nowrap}
 @container arena (max-aspect-ratio:1/1){
-  #ui>.padLaunch{top:auto;bottom:max(1cqh,var(--safe-b));right:50%;translate:50%;min-height:clamp(30px,5.5cqh,56px)}
+  #ui>.inputTools{top:auto;bottom:max(1cqh,var(--safe-b));right:50%;translate:50%;min-height:clamp(30px,5.5cqh,56px)}
   .headTools{gap:.22em}
   .headTools .smallBtn.square{min-width:36px}
   .padSetup .screen{--unit:clamp(12px,min(3.55cqw,1.9cqh),18px)}
@@ -898,4 +898,136 @@ h1{font-size:clamp(31px,6.6cqh,76px);letter-spacing:.01em;text-shadow:.05em .07e
   .bindRow span,.padBind{font-size:1.04em}
   .bindRow button:only-of-type{grid-column:2 / span 2}
   .bindDirs{grid-column:span 2}
+}
+
+/* Per-player keyboard setup */
+.inputTools{display:flex;gap:clamp(5px,.7cqw,12px);align-items:center}
+.keyLaunch svg{color:#ffb459}
+.keyHint{display:inline;white-space:normal;overflow-wrap:anywhere;line-height:1.13;font-family:Torque,sans-serif;word-spacing:.12em;text-transform:uppercase}
+.keyHint svg{display:inline-block;vertical-align:middle;margin-right:.16em}
+.help .keyLaunch{margin:.5em 0 0}
+.help .bindings{grid-template-columns:repeat(5,minmax(0,1fr));overflow-wrap:anywhere}
+.keySetup .screen{font-size:clamp(12px,min(2.33cqh,1.58cqw),18px);--desk:min(100%,1080px)}
+.keySetup .head{margin-block:auto 1em}
+.keySheet{width:var(--desk);padding:.9em 1em 1em;display:flex;flex-direction:column;background:#0b112def;
+  clip-path:var(--edge);border:1px solid #435786;border-top:.22em solid var(--seat)}
+.keyTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.55em}
+.keyTabs button{background:#121c3e;color:var(--seat);border:1px solid color-mix(in srgb,var(--seat) 54%,#142454);
+  font-size:1.45em;padding:.35em;clip-path:var(--edge)}
+.keyTabs button[aria-pressed=true]{color:#091328;background:var(--seat);border-color:#fff8}
+.keyTabs button:is(:hover,:focus-visible,.pad-focus){border-color:white;box-shadow:inset 0 0 0 2px white}
+.keyPrefs{display:flex;align-items:center;justify-content:space-between;gap:.45em;padding:.38em .1em}
+.keyPrefs button,.keySave{font:1.08em Torque;letter-spacing:.015em;text-transform:uppercase;min-height:1.8em;display:flex;align-items:center}
+.keyPrefs i{display:grid;place-items:center;box-shadow:inset 0 0 0 1px #7295cd;color:transparent;width:1em;height:1em;background:#070e25}
+.keyPrefs [aria-pressed=true] i{background:var(--seat);box-shadow:none;color:var(--ink)}
+.keyPrefs svg{width:.9em;height:.9em}
+.keySave{color:#79ffbd;gap:.42em}
+.keySave:before{content:'';background:currentColor;width:.42em;height:.42em}
+.keySave.unsaved{color:#ffc26b}
+.keyActions,.keyGroup{display:grid;gap:.46em}
+.keyGroup{grid-template-columns:repeat(5,minmax(0,1fr))}
+.keyBind{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.36em;padding:.4em .5em;background:#18254a;border:1px solid #344d7e;
+  color:#e7eeff;min-width:0;text-align:left;font-size:1.14em}
+.keyBind svg{color:var(--seat)}
+.keyBind[data-do=keyBind-up] svg,.keyBind[data-do=keyBind-down] svg{rotate:90deg}
+.keyBind kbd{font:1.06em Torque;min-width:2.1em;background:#0b1230;border:1px solid #5976aa;color:var(--seat);padding:.27em .46em;text-align:center}
+.keyBind kbd.arrowKey{font-family:sans-serif;font-weight:bold}
+.keyBind:is(:hover,:focus-visible,.pad-focus){outline-offset:-1px;border-color:#fff}
+.keyBind.listening{border-color:var(--seat);background:color-mix(in srgb,var(--seat) 14%,#0b1330)}
+.keyBind.listening kbd{background:var(--seat);border-color:var(--seat);color:#0b112d}
+.keyPrompt{min-height:3.3em;display:flex;align-items:center;justify-content:center;text-align:center;color:#c6d9fc;gap:.85em;font-size:1em}
+.keyPrompt div{display:flex;gap:.55em}
+.keyPrompt button{font-size:1.15em;padding:.35em .8em;border:1px solid #5976aa}
+.keyYes{background:var(--seat);color:var(--ink)}
+.capturing .keyPrompt{color:var(--seat)}
+.keyFoot{margin:1em 0 auto;color:#d9e7ff;text-align:center}
+.keySheet .keyBoard{height:clamp(122px,30cqh,230px)}
+@container arena (max-aspect-ratio:1/1){
+  #ui>.inputTools .smallBtn{min-height:clamp(30px,5.5cqh,56px)}
+  .head:has(.headTools) h1{font-size:min(5.5cqw,4.7cqh,44px);text-align:center}
+  .keySetup .screen{font-size:clamp(12px,min(3.35cqw,1.94cqh),18px)}
+  .keySetup .head{margin-bottom:.75em}
+  .keySheet{padding:.68em .7em}
+  .keyActions{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .keyGroup{grid-template-columns:minmax(0,1fr)}
+  .keyBind{padding:.4em .46em}
+  .keyBind kbd{min-width:2.1em;padding:.28em .36em}
+  .keyTabs button{font-size:1.4em}
+  .keySheet .keyBoard{height:clamp(91px,18cqh,195px)}
+  .keyPrompt{min-height:4.25em;gap:.6em}
+  .keyPrompt button{padding:.33em .54em}
+  .keyFoot{margin-top:.7em}
+}
+@container arena (max-width:455px){
+  .screen:has(>.turnBtn)>.inputTools .smallBtn{padding:.44em;min-width:36px}
+  .screen:has(>.turnBtn)>.inputTools span{display:none}
+}
+@container arena (orientation:portrait) and (max-height:610px){
+  .keySetup .head{margin-bottom:.5em}
+  .keyPrompt{min-height:3.72em}
+  .keyFoot{margin-top:.4em;font-size:.95em}
+}
+@container arena (orientation:landscape) and (max-width:970px){
+  .inputTools .keyLaunch{padding:.5em}
+  .inputTools .keyLaunch span{display:none}
+}
+@container arena (orientation:landscape) and (max-height:520px){
+  .keySetup .screen{font-size:clamp(10.5px,min(3.05cqh,1.55cqw),15px)}
+  .keySetup .head{margin-bottom:.48em}
+  .keySheet{padding:.5em .7em}
+  .keyTabs button{font-size:1.25em;padding:.22em}
+  .keyActions,.keyGroup{gap:.28em}
+  .keyPrefs{padding-block:.18em}
+  .keyBind{padding:.22em .4em}
+  .keyPrompt{min-height:2.88em}
+  .keyFoot{margin-top:.42em}
+  .keySheet .keyBoard{height:clamp(85px,31cqh,154px)}
+}
+@container arena ((max-width:665px) and (orientation:landscape)) or ((max-width:360px) and (orientation:portrait)){
+  .keyBind{grid-template-columns:minmax(0,1fr) auto;gap:.15em}
+  .keyBind svg{display:none}
+}
+@container arena (max-height:320px) and (orientation:landscape){
+  .keySetup .screen{font-size:10px}
+  .keySetup .head{margin-bottom:.2em}
+  .keySetup .head .smallBtn{min-height:23px}
+  .keyFoot{display:none}
+  .keySheet{margin-bottom:auto;padding-block:.3em}
+  .keyPrefs{padding-block:0}
+  .keySheet .keyBoard{height:30cqh}
+}
+/* Shared keyboard. Keep the whole keyboard visible at landscape phone heights. */
+.keyBoard{width:100%;aspect-ratio:4.55;container:keyBoard / size}
+.keyBoard .keyDeck{
+  --pitch:min(4.44cqw,20cqh);--bevel:clamp(1px,calc(var(--pitch)*.09),5px);
+  display:grid;grid-template-columns:15fr 3fr 4fr;gap:.88cqw;height:100%;background:#070d23;
+  padding:clamp(2px,.4cqw,6px);border:1px solid #354976
+}
+.keyBoard .keyDeck>div{display:grid;grid-template-columns:repeat(60,1fr);grid-template-rows:repeat(5,1fr);min-width:0;min-height:0}
+.keyBoard .keyDeck .keyNav{grid-template-columns:repeat(12,1fr)}
+.keyBoard .keyDeck .keyNum{grid-template-columns:repeat(16,1fr)}
+.keyBoard .keyNav i{grid-column:span 12}
+.keyBoard .keyNav [data-key=ArrowUp]{grid-column:5/9}
+.keyBoard .keyNav [data-key=ArrowLeft]{grid-column:1/5}
+.keyBoard .keyCap{
+  --face:#202f55;--rim:#485d8c;--side:#111d3d;
+  position:relative;display:grid;place-items:center;min-width:0;min-height:0;
+  grid-column:span var(--wide,4);grid-row:span var(--tall,1);
+  margin:max(1px,calc(var(--pitch)*.043));padding:0 0 var(--bevel);border-radius:max(1px,calc(var(--pitch)*.064));
+  box-shadow:inset 0 0 0 1px var(--rim),inset 0 calc(-1 * var(--bevel)) var(--side);
+  background:var(--face);font:clamp(10px,calc(var(--pitch)*.5),26px)/1 Torque;color:#c1ceee;
+  white-space:nowrap;transform:none;text-transform:uppercase;transition:none
+}
+.keyBoard .keyCap:is(.inert,[data-key=Backspace],[data-key=Enter],[data-key^=Shift],[data-key=Space]),.keyBoard .keyNav .keyCap{
+  font-size:clamp(7px,calc(var(--pitch)*.37),19px)
+}
+.keyBoard .keyCap:is([data-key^=Arrow],[data-key=ShiftLeft],[data-key=NumpadEnter]){font:bold clamp(10px,calc(var(--pitch)*.57),30px)/1 sans-serif}
+.keyBoard .keyCap.inert{--face:#101b36;--rim:#202f51;--side:#0b122c;color:#56678d}
+.keyBoard .keyCap.mapped{--face:color-mix(in srgb,var(--owner) 16%,#101833);--rim:color-mix(in srgb,var(--owner) 58%,#101833);color:var(--owner)}
+.keyBoard .keyCap.mine{--face:var(--owner);--rim:color-mix(in srgb,var(--owner),white 40%);--side:color-mix(in srgb,var(--owner),black 40%);color:#09112a}
+.keyBoard button.keyCap:is(:hover,.pad-focus,:focus-visible,.listening){outline:2px solid white;outline-offset:-1px;z-index:1;filter:brightness(1.14)}
+.keyBoard button.keyCap:is(:active,.held){--face:#fff9e9;--rim:white;--side:#a2e8ff;color:#081024;box-shadow:0 0 .6em #5ecfff77}
+@container keyBoard (max-width:520px){
+  .keyBoard .keyNav .keyCap:not([data-key^=Arrow]){font-size:clamp(5px,1.52cqw,8px)}
+  .keyBoard .keyCap.inert{font-size:clamp(5px,1.72cqw,9px)}
 }

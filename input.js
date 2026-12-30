@@ -2,13 +2,89 @@
    the next sample so that a press between two animation frames still lands. */
 (() => {
   'use strict';
-  const bindings=[
-    ['KeyA','KeyD','KeyW','KeyS','Space','KeyF','KeyG','KeyH','KeyR'],
-    ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyM','KeyJ','KeyK','KeyL','KeyU'],
-    ['Digit1','Digit3','Digit2','Digit4','KeyZ','KeyX','KeyC','KeyV','KeyB'],
-    ['Numpad4','Numpad6','Numpad8','Numpad5','Numpad0','Numpad1','Numpad2','Numpad3','NumpadDecimal']
-  ];
   const btnNames=['jump','attack','special','dodge','block'];
+  const keyActions=['left','right','up','down',...btnNames,'pause'];
+  const keyDefaults=[
+    ['KeyA','KeyD','KeyW','KeyS','Space','KeyF','KeyG','KeyH','KeyR','KeyP'],
+    ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyM','KeyJ','KeyK','KeyL','KeyU',null],
+    ['Digit1','Digit3','Digit2','Digit4','KeyZ','KeyX','KeyC','KeyV','KeyB',null],
+    ['Numpad4','Numpad6','Numpad8','Numpad5','Numpad0','Numpad1','Numpad2','Numpad3','NumpadDecimal',null]
+  ].map(row=>Object.fromEntries(keyActions.map((action,i)=>[action,row[i]])));
+  const keyLabels={
+    ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓',Space:'Space',Enter:'Enter',
+    ShiftLeft:'L Shift',ShiftRight:'R Shift',Backspace:'Backspace',Delete:'Del',Insert:'Ins',
+    Home:'Home',End:'End',PageUp:'PgUp',PageDown:'PgDn',
+    Minus:'-',Equal:'=',Backquote:'`',BracketLeft:'[',BracketRight:']',Backslash:'\\',
+    Semicolon:';',Quote:"'",Comma:',',Period:'.',Slash:'/',IntlBackslash:'⟨',IntlYen:'¥',IntlRo:'Ro',
+    NumpadAdd:'Num +',NumpadSubtract:'Num -',NumpadMultiply:'Num *',NumpadDivide:'Num /',
+    NumpadDecimal:'Num .',NumpadEnter:'Num ↵',NumpadEqual:'Num =',NumpadComma:'Num ,'
+  };
+  for(let i=0;i<26;i++){
+    const letter=String.fromCharCode(65+i);
+    keyLabels['Key'+letter]=letter;
+  }
+  for(let i=0;i<10;i++){keyLabels['Digit'+i]=String(i);keyLabels['Numpad'+i]='Num '+i}
+  const validKey=code=>typeof code==='string'&&Object.hasOwn(keyLabels,code);
+  const keyName=(code,fi=false)=>fi&&code==='Space'?'Väli':validKey(code)?keyLabels[code]:'—';
+  const keyData='vaista.keys.v1';
+  const bindings=keyDefaults.map(row=>({...row})),upJump=keyDefaults.map(()=>true);
+  let keySaved=true;
+  // Store every player's layout in one write so a cross-player swap cannot
+  // leave the same physical key assigned to two different fighters.
+  try{
+    const saved=JSON.parse(localStorage.getItem(keyData)||'null'),seen=new Set();
+    const valid=saved?.layouts?.length===4&&bindings.every((_,i)=>keyActions.every(action=>{
+      const code=saved.layouts[i]?.[action];
+      if(action==='pause'&&i>0&&code===null)return true;
+      if(!validKey(code)||seen.has(code))return false;
+      seen.add(code);return true;
+    }));
+    if(valid)bindings.forEach((row,i)=>{
+      for(const action of keyActions)row[action]=saved.layouts[i][action];
+      upJump[i]=saved.upJump?.[i]!==false;
+    });
+  }catch{} // Malformed saves or unavailable storage leave defaults intact.
+  function saveKeys(){
+    try{
+      localStorage.setItem(keyData,JSON.stringify({layouts:bindings,upJump}));
+      keySaved=true;
+    }catch{keySaved=false}
+  }
+  const validPlayer=p=>Number.isInteger(p)&&p>=0&&p<bindings.length;
+  function keyOwner(code){
+    if(!validKey(code))return null;
+    for(let player=0;player<bindings.length;player++){
+      const action=keyActions.find(k=>bindings[player][k]===code);
+      if(action)return {player,action};
+    }
+    return null;
+  }
+  function changeKey(player,action,code,allowSwap){
+    const previous=bindings[player][action],other=keyOwner(code);
+    if(other){
+      if((other.player!==player&&!allowSwap)||!previous)return false;
+      bindings[other.player][other.action]=previous;
+    }
+    bindings[player][action]=code;
+    return true;
+  }
+  function rebindKey(player,action,code,allowSwap=false){
+    if(!validPlayer(player)||!keyActions.includes(action)||!validKey(code))return false;
+    if(!changeKey(player,action,code,allowSwap))return false;
+    saveKeys();return true;
+  }
+  function resetKeys(player){
+    if(!validPlayer(player))return false;
+    // Restore in order, giving displaced actions the keys that were freed.
+    for(const action of keyActions)changeKey(player,action,keyDefaults[player][action],true);
+    upJump[player]=true;
+    saveKeys();return true;
+  }
+  function setJumpWithUp(player,on){
+    if(!validPlayer(player)||typeof on!=='boolean')return false;
+    upJump[player]=on;
+    saveKeys();return true;
+  }
   const keys=new Set(),taps=new Set(),touchPads=new Map(),touchTaps=new Set();
   const stick=document.querySelector('#stick'),touch=document.querySelector('#touch');
   // Keep the stick and buttons usable at the edges without hiding a fighter.
@@ -117,13 +193,14 @@
     stick.lastElementChild.style.transform='';
     touch.querySelectorAll('.on').forEach(n=>n.classList.remove('on'));
   }
-  function setup(pause,menu,picks){
+  function setup(pause,menu,picks,keyboard){
     onPause=pause;onMenu=menu;onPicks=picks;
     window.addEventListener('keydown',e=>{
       if(e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return;
       SFX.unlock();
       const key=e.code;
-      if(key==='Escape'||(key==='KeyP'&&gameActive)){
+      if(!gameActive&&keyboard?.(e,true)){e.preventDefault();return}
+      if(key==='Escape'||gameActive&&bindings.some((b,i)=>i<humansPlaying&&key===b.pause)){
         e.preventDefault();if(!e.repeat)onPause();return;
       }
       if(!gameActive){
@@ -135,11 +212,14 @@
         }
         return;
       }
-      if(!bindings.some(b=>b.includes(key)))return;
+      if(!keyOwner(key))return;
       e.preventDefault();
       if(!e.repeat){keys.add(key);taps.add(key);}
     });
-    window.addEventListener('keyup',e=>keys.delete(e.code));
+    window.addEventListener('keyup',e=>{
+      keys.delete(e.code);
+      if(!gameActive)keyboard?.(e,false);
+    });
     window.addEventListener('pointerdown',()=>SFX.unlock(),{capture:true,passive:true});
     window.addEventListener('gamepaddisconnected',e=>{
       if(gameActive&&(!e.gamepad||isPlaying(e.gamepad.index)))onPause();
@@ -355,16 +435,16 @@
       const n=id++,b=bindings[n],pad=states.get(mapping[n]);
       const tx=n===0?sx:0,ty=n===0?sy:0;
       const result={
-        x:tx||Number(held(b[1]))-Number(held(b[0]))||pad?.x||0,
-        y:ty||Number(held(b[3]))-Number(held(b[2]))||pad?.y||0
+        x:tx||Number(held(b.right))-Number(held(b.left))||pad?.x||0,
+        y:ty||Number(held(b.down))-Number(held(b.up))||pad?.y||0
       };
       btnNames.forEach((name,j)=>{
-        result[name]=held(b[j+4])||pad?.held[j]||pad?.taps.has(j)||
+        result[name]=held(b[name])||pad?.held[j]||pad?.taps.has(j)||
           (!n&&(touchTaps.has(name)||[...touchPads.values()].some(t=>t.dataset.action===name)));
       });
       // Up is also a jump shortcut when used alone. Dedicated jump buttons
       // let pad and touch players aim up independently.
-      if(held(b[2])&&!result.special&&!result.attack&&!result.dodge&&!result.block)result.jump=true;
+      if(upJump[n]&&held(b.up)&&!result.special&&!result.attack&&!result.dodge&&!result.block)result.jump=true;
       return result;
     });
     taps.clear();touchTaps.clear();
@@ -372,6 +452,9 @@
     return input;
   }
   window.Controls={setup,activate,poll,read,clear,resize,fadeNear,
+    keyLayout:player=>({...bindings[player]}),defaultKeys:player=>({...keyDefaults[player]}),
+    keyName,keyOwner,validKey,rebindKey,resetKeys,keyStorageOK:()=>keySaved,
+    jumpWithUp:player=>upJump[player],setJumpWithUp,
     layout,buttonName,rebind,resetLayout:index=>saveLayout(index,defaults),layoutsSaved:()=>layoutsSaved,
     testing:on=>{testingPads=on},devices,assign,autoAssign,seats:()=>mapping.slice(),
     revision:()=>revision,padNumber:index=>[...states.keys()].indexOf(index)+1,

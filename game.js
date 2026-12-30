@@ -13,7 +13,7 @@
   try{Object.assign(prefs,JSON.parse(localStorage.getItem('vaista.config.v1')||'{}'))}catch{}
   // An old couch setup must not redirect a new session's first controller to P2.
   delete prefs.pad;
-  let padFrom='title';
+  let padFrom='title',keyFrom='title';
   const roster=Object.keys(View.names);
   let slot=0;
   if(prefs.lavaSolo)setups.lava.players=[{kind:roster.includes(prefs.soloKind)?prefs.soloKind:'artio',cpu:false}];
@@ -33,6 +33,7 @@
     document.documentElement.lang=prefs.lang;
   };
   const path={
+    keyboard:'M2 4h20v2h2v12h-2v2H2v-2H0V6h2zM3 7v2h2V7zm4 0v2h2V7zm4 0v2h2V7zm4 0v2h2V7zm4 0v2h2V7zM3 11v2h2v-2zm4 0v2h2v-2zm4 0v2h2v-2zm4 0v2h2v-2zm4 0v2h2v-2zM6 15v2h12v-2z',
     pad:'M4 4h16v2h2v4h1v5h1v5h-5v-2h-2v-2H7v2H5v2H0v-5h1v-5h1V6h2zM6 7h2v2h2v2H8v2H6v-2H4V9h2zM14 10h2v2h-2zM17 7h2v2h-2z',
     crown:'M1 4h3v3h3v3h2V7h1V4h1V2h2v2h1v3h1v3h2V7h3V4h3v6h-1v5h-1v2H3v-2H2v-5H1zm2 15h18v3H3z',
     lock:'M4 10h2V5h2V3h8v2h2v5h2v12H4zm5 0h6V6H9zm2 3v5h2v-5z',
@@ -76,7 +77,10 @@
   const major=(action,label,icon,alt=false)=>button(action,label,'major'+(alt?' alt':''),icon);
   const pick=(action,value,label='')=>'<button class="pick" data-do="'+action+'">'+(label?'<span>'+label+'</span>':'')+value+svg('next')+'</button>';
   const padButton=()=>button('pads',say('Gamepads','Ohjaimet'),'smallBtn padLaunch','pad');
-  const head=(label,help=false)=>'<div class="head">'+button('back',say('Back','Takaisin'),'smallBtn','back')+'<h1>'+label+'</h1>'+(help?'<div class="headTools">'+padButton()+sq('help',say('Controls','Ohjaus'))+'</div>':'<div class="spacer"></div>')+'</div>';
+  const keyButton=()=>button('keys',say('Keyboard','Näppäimistö'),'smallBtn keyLaunch','keyboard');
+  const inputTools=()=>'<div class="inputTools">'+keyButton()+padButton()+'</div>';
+  const head=(label,help=false)=>'<div class="head">'+button('back',say('Back','Takaisin'),'smallBtn','back')+'<h1>'+label+'</h1>'+(help?'<div class="headTools">'+
+    sq('keys',say('Keyboard','Näppäimistö'),'keyboard')+padButton()+sq('help',say('Controls','Ohjaus'))+'</div>':'<div class="spacer"></div>')+'</div>';
   const layer=content=>'<section class="screen">'+content+'</section>';
   let rival=null,weekly=false,shownWeek=0;
   const soloWeek=()=>solo()&&weekly?Season.current():0;
@@ -108,7 +112,7 @@
     const turn=Platform.showRotate?button('rotate',Platform.rotated()?say('Portrait','Pystytila'):say('Landscape','Vaakatila'),'turnBtn smallBtn','rotate'):'';
     const install=Platform.installable&&(isTouch||Platform.promptReady)?
       sq('install',say('Install game','Asenna peli')):'';
-    return logo+padButton()+'<div class="mainrow">'+
+    return logo+inputTools()+'<div class="mainrow">'+
       major('quick',say('Quick fight','Pikapeli'),'quick')+
       button('lava',lavaName(),'major hot','flame')+
       major('local',say('Local play','Lähipeli'),'friends',true)+arenaButton()+'</div>'+
@@ -146,6 +150,7 @@
   const padAccess=()=>'<a class="padAccess" href="https://vesanieminen.github.io/agentti-jotain/" target="_blank" rel="noopener">'+
     svg('pad')+say('Gamepad unavailable here. Open game in a new tab ↗','Ohjain ei ole käytössä täällä. Avaa peli uuteen välilehteen ↗')+'</a>';
   const setup=GamepadSetup({ui,say,button,svg,layer,padAccess,back,menu,focusUI});
+  const keyboard=KeyboardSetup({ui,say,button,svg,layer,focusUI});
   function padGuide(){
     return '<div class="padGuide">'+svg('pad')+'<b>'+svg('prev')+svg('next')+'</b><span>'+say('Fighter','Hahmo')+
       '</span><b>A</b><span>'+say('Roster','Hahmot')+'</span><b>↑ ↓</b><span>'+say('Menu','Valikko')+'</span><b>START</b><span>'+
@@ -161,11 +166,9 @@
   }
   const variant=(p,ps)=>ps.slice(0,ps.indexOf(p)).filter(q=>q.kind===p.kind).length;
   function controlsFor(i){
-    const labels=lobby.mode===3?['A D · ↑ '+say('Space','Väli'),'← → · ↑ M','1 3 · ↑ Z','Num 4 6 · ↑ 0']:
-      ['WASD · F G H R','← ↑ ↓ → · J K L U','1 2 3 4 · X C V B','Num 4–8 · 1 2 3 .'];
     const index=Controls.seats()[i];
     if(index!=null)return '<span class="padTag">'+svg('pad')+say('Pad ','Ohjain ')+Controls.padNumber(index)+'</span> LB / RB';
-    return i===0&&showTouch()?say('Touch','Kosketus'):labels[i];
+    return i===0&&showTouch()?say('Touch','Kosketus'):'<span class="keyHint">'+keyboard.hint(i,lobby.mode===3)+'</span>';
   }
   function fighterCards(selected){
     const traits=[say('Scythe · Reflect','Viikate · Heijastus'),say('Pistol · Jet boost','Pistooli · Suihkuhyppy'),
@@ -301,14 +304,9 @@
         '<strong>Haamukisat.</strong> Julkaise yksinpelin ennätys tulostaululla tai kisaa pinkkiä haamua vastaan sen reitillä. Voitat kiipeämällä lipun yli. Haasta-painike luo linkin ennätykseesi ilman julkaisua.')+'</p>'+
       '<p>'+say('<strong>Overtime in other modes.</strong> Lava rises when time runs out. Each burn adds 18% damage and launches you higher.','<strong>Muiden pelimuotojen jatkoaika.</strong> Ajan päätyttyä laava nousee. Jokainen osuma laavaan lisää vahinkoa 18 % ja lennättää sinut korkeammalle.')+'</p>'+
       '<p>'+say('<strong>Jump twice.</strong> Tap for a short hop. Down drops through a platform. Dodge just before a hit to slow time. Strike the arrow sign to reverse its direction.','<strong>Hyppää kahdesti.</strong> Napauta hypätäksesi matalalle. Alas pudottaa tason läpi. Viime hetken väistö hidastaa aikaa. Iske nuolikylttiä kääntääksesi sen.')+'</p>'+
-      '<div class="bindings">'+['','P1','P2','P3','P4',
-        say('Move','Liiku'),'W A S D','← ↑ ↓ →','1 2 3 4','Num 4 8 5 6',
-        say('Jump','Hyppy'),say('Space','Väli'),'M','Z','Num 0',
-        say('Attack','Isku'),'F','J','X','Num 1',
-        say('Special','Erikois'),'G','K','C','Num 2',
-        say('Dodge','Väistö'),'H','L','V','Num 3',
-        say('Block','Torjunta'),'R','U','B','Num .'
-      ].map((v,i)=>i%5===0?'<b>'+v+'</b>':'<span>'+v+'</span>').join('')+'</div>'+
+      '<p>'+say('<strong>Keyboard.</strong> Select a player and an action, then press or tap a key. Each layout saves in this browser. Esc always pauses.',
+        '<strong>Näppäimistö.</strong> Valitse pelaaja ja toiminto, sitten paina tai napauta näppäintä. Asetukset tallentuvat selaimeen. Esc keskeyttää pelin aina.')+'</p>'+
+      keyButton()+keyboard.table()+
       '<p>'+say('<strong>Gamepad.</strong> Open <strong>Gamepads</strong> to test controls and assign P1–P4. In Auto, the first active pad gets P1. Press View/Select in the lobby to claim P1 again. By default, use the stick or D-pad to move, A or Y to jump, X to attack and B for Special. Hold LT/RT to block. Tap LB/RB to dodge. Esc or Start pauses.',
         '<strong>Ohjain.</strong> Testaa painikkeet ja valitse pelaaja (P1–P4) kohdasta <strong>Ohjaimet</strong>. Automaattitilassa ensimmäisenä käytetty ohjain saa paikan P1. Ota P1 takaisin painamalla aulassa View/Select. Oletuksena liikut tatilla tai ristiohjaimella. A tai Y hyppää, X lyö ja B tekee erikoisliikkeen. Torju pitämällä LT/RT pohjassa. Väistä painamalla LB/RB. Esc tai Start keskeyttää.')+'</p>'+
       '<p>'+say('<strong>Remap</strong> changes match controls for one pad. Select a binding and press the new button. Changes save automatically in this browser. Menu controls stay the same.',
@@ -352,6 +350,7 @@
       row(say('Screen shake','Ruudun tärinä'),'shake',prefs.shake?yes:no)+
       row(say('Reduced motion','Vähemmän liikettä'),'still',prefs.still?yes:no)+
       row(say('Touch controls','Kosketusohjaus'),'touch',prefs.touch==='auto'?'Auto':prefs.touch==='on'?yes:no)+
+      row(say('Keyboard','Näppäimistö'),'keys',say('Set up','Määritä'))+
       row(say('Gamepads','Ohjaimet'),'pads',say('Set up','Määritä'))+
       row(say('Language','Kieli'),'language',prefs.lang==='fi'?'Suomi':'English')+
       (Platform.installable?row('VÄISTÄ!','install',say('Install game','Asenna peli')):Platform.installed?'<div class="offline" role="status">'+offlineStatus()+'</div>':'')+'</div>');
@@ -362,7 +361,7 @@
       major('resume',say('Resume','Jatka'),'play')+major('help',say('Controls','Ohjaus'),'help',true)+
       major('settings',say('Settings','Asetukset'),'settings',true)+
       major('restart',say('Restart','Uudelleen'),'quick',true)+
-      button('title',say('Main menu','Päävalikko'),'smallBtn','back')+'</div>'+padButton());
+      button('title',say('Main menu','Päävalikko'),'smallBtn','back')+'</div>'+inputTools());
   }
   function end(){
     if(game.solo)return soloResults();
@@ -417,6 +416,7 @@
     focused=null;
     ui.classList.toggle('lavaSetup',phase==='local'&&lobby.mode===3||phase==='online');
     ui.classList.toggle('padSetup',phase==='pads');
+    ui.classList.toggle('keySetup',phase==='keys');
     if(phase==='match'){
       ui.innerHTML=button('pause',say('Pause','Tauko'),'pauseBtn smallBtn square'+(showTouch()?' mobile'+(game.players.length>2?' multi':''):''),'pause',true);
       const actions=['jump','attack','special','dodge'];
@@ -425,7 +425,8 @@
         '<div class="touchKey" data-action="'+name+'">'+svg(name)+say(name,['hyppy','isku','erikois','väistö','torju'][i])+'</div>').join('');
     }else{
       ui.innerHTML=({title,local:choose,picker,arenas,help,settings,install,pause,end,online:online.render,
-        pads:()=>setup.render(game&&humanCount(game.players))})[phase]();
+        pads:()=>setup.render(game&&humanCount(game.players)),keys:keyboard.render})[phase]();
+      if(phase==='keys')keyboard.paint();
       if(phase==='title'||phase==='local'||phase==='pause')padStatus();
       if(phase==='picker')showPicks();
       if(phase==='online')online.decorate();
@@ -453,7 +454,7 @@
   }
   function menu(key){
     if(phase==='loading'||active)return;
-    const list=[...ui.querySelectorAll('button,input')];
+    const list=[...ui.querySelectorAll('button:not(.keyCap),input')];
     const current=focused?.isConnected?focused:list.find(b=>b===document.activeElement);
     const main=list.find(b=>b.classList.contains('major')||b.classList.contains('padBind'))||list.find(b=>b.getAttribute('aria-pressed')==='true')||list.find(b=>b.tagName==='INPUT')||list[0];
     if(!main)return;
@@ -548,6 +549,7 @@
   }
   let installFrom;
   function back(){
+    if(phase==='keys'){SFX.play('back');if(!keyboard.back())setPhase(keyFrom);return}
     if(phase==='pads'){SFX.play('back');if(!setup.back())setPhase(padFrom);return}
     if(phase==='online'){SFX.play('back');return online.back()}
     if(phase==='match'&&!outro){SFX.play('pause');setPhase('pause')}
@@ -659,9 +661,11 @@
   }
   function action(cmd){
     if(cmd==='back'||cmd==='pause'||cmd==='resume')return back();
+    if(phase==='keys')return keyboard.action(cmd);
     if(phase==='pads')return setup.action(cmd);
     SFX.play(['quick','lava','fight','restart','local'].includes(cmd)?'confirm':'move');
     if(cmd==='pads'){padFrom=phase;return setPhase('pads')}
+    if(cmd==='keys'){keyFrom=phase;return setPhase('keys')}
     if(phase==='online')return online.action(cmd);
     if(['board','shareBest','postWeekly','rewards'].includes(cmd))return online.open(cmd,phase,arena(),phase==='end'?game.run.week:soloWeek());
     if(['leaveRace','mode','versus','defaults'].includes(cmd))rival=null;
@@ -770,7 +774,10 @@
   new ResizeObserver(fit).observe($('#stage'));
   window.addEventListener('resize',fit);
   matchMedia('(orientation: portrait)').addEventListener('change',()=>{Controls.clear();fit()});
-  window.addEventListener('blur',()=>{Controls.clear();if(active&&!outro)back()});
+  window.addEventListener('blur',()=>{
+    Controls.clear();if(active&&!outro)back();
+    if(phase==='keys')for(const el of ui.querySelectorAll('.keyCap.held'))el.classList.remove('held');
+  });
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden&&active&&!outro)back();
     SFX.mode(document.hidden?'hidden':game?(active?'match':phase==='end'?'end':'pause'):'menu');
@@ -848,7 +855,7 @@
     requestAnimationFrame(loop);
   }
   async function boot(){
-    save();Controls.setup(back,menu,padPicks);
+    save();Controls.setup(back,menu,padPicks,(e,down)=>phase==='keys'&&keyboard.key(e,down));
     await Promise.all([View.load(),...['Road','Torque','Body'].map(f=>document.fonts.load('32px '+f))]);
     setPhase('title');
     // Keep an active attempt intact if a link targets this tab. The pending

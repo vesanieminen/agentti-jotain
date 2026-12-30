@@ -992,11 +992,12 @@
     c.restore();
   }
   function introControls(game,fi){
-    const solo=game.solo||game.players.length===2&&game.players[1].cpu;
+    const humans=game.players.filter(p=>!p.cpu).length;
+    const solo=humans===1;
     if(game.lavaMode&&!solo)return '';
     // Seats count human players only. A pad reserved for a later player
     // shouldn't replace keyboard instructions in a one-player match.
-    const seats=Controls.seats().slice(0,game.players.filter(p=>!p.cpu).length);
+    const seats=Controls.seats().slice(0,humans);
     const first=seats.findIndex(index=>index!=null);
     function buttons(index){
       const layout=Controls.layout(index);
@@ -1005,14 +1006,20 @@
       return [jump==='A/Y'?'A':jump,keys('attack'),keys('special'),keys('dodge'),keys('block')];
     }
     const pad=first>=0&&buttons(seats[first]);
+    if(!pad&&!solo)return '';
+    const keyboard=!pad&&Controls.keyLayout(0);
+    const key=action=>Controls.keyName(keyboard[action],fi).toUpperCase();
     if(game.lavaMode){
-      const jump=pad?pad[0]:fi?'VÄLI':'SPACE';
+      const jump=pad?pad[0]:key('jump');
       return jump+(fi?'   HYPPÄÄ KAHDESTI     •     SININEN TASO   SUPERHYPPY':'   DOUBLE JUMP     •     BLUE SPRINGS   SUPER JUMP');
     }
-    if(!pad)return !solo?'':fi?'A D  LIIKU     VÄLI  HYPPY     F  ISKU     G  ERIKOIS     H  VÄISTÖ     R  TORJUNTA':
-      'A D   MOVE     SPACE   JUMP     F   ATTACK     G   SPECIAL     H   DODGE     R   BLOCK';
-    const targeted=first>0||seats.slice(1).some(i=>i!=null&&buttons(i).some((key,j)=>key!==pad[j]));
     const labels=fi?['HYPPY','ISKU','ERIKOIS','VÄISTÖ','TORJUNTA']:['JUMP','ATTACK','SPECIAL','DODGE','BLOCK'];
+    if(!pad){
+      const move=key('left')+' '+key('right')+(fi?'  LIIKU':'   MOVE');
+      const actions=['jump','attack','special','dodge','block'];
+      return [move,...actions.map((a,i)=>key(a)+(fi?'  ':'   ')+labels[i])].join('     ');
+    }
+    const targeted=first>0||seats.slice(1).some(i=>i!=null&&buttons(i).some((key,j)=>key!==pad[j]));
     return (targeted?'P'+(first+1)+'  ·  ':'')+pad.map((key,i)=>key+'  '+labels[i]).join('     ');
   }
   function draw(game,opts){
@@ -1074,8 +1081,11 @@
           const scale=min(W/770,H/445);
           c.translate(W/2,H*.735);c.scale(scale,scale);
           c.globalAlpha=min(1,intro/13);
-          path([-250,14,-241,-14,250,-14,241,14],dark);
-          text(controls,0,1,16,white,'Torque','center',458);
+          // Give longer key names room without shrinking the default hint.
+          c.font='16px Torque';
+          const half=clamp(c.measureText(controls).width/2+21,250,340);
+          path([-half,14,9-half,-14,half,-14,half-9,14],dark);
+          text(controls,0,1,16,white,'Torque','center',2*half-42);
           c.restore();
         }
         const k=intro<=24?intro/24:((intro-24)%36)/36;

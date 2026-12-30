@@ -59,7 +59,13 @@ In Free-for-all, Teams and Co-op, **lava starts rising** when the timer reaches 
 | 4 | Numpad 8, 4, 5, 6 | Num 0 | Num 1 | Num 2 | Num 3 | Num decimal |
 | Standard gamepad | Stick / D-pad | A or Y | X | B | LB / RB | LT / RT |
 
-Press Esc or the pad’s Pause button (Start by default) to pause. On a shared keyboard some combinations can be limited by hardware key rollover. Audio begins after an interaction.
+Esc always pauses a match. P1 can also press P by default. Gamepads use Start by default. Some keyboards limit how many simultaneous key presses they can register. Audio begins after an interaction.
+
+**Keyboard setup.** Open **Keyboard** from the title, lobby, pause menu, Settings or How to Play. Choose P1–P4, select an action and press a physical key or tap the on-screen keyboard. The diagram highlights each player’s keys in their color. The number row and numpad are separate. Bindings use physical key positions on the diagram, so printed labels may differ on other keyboard layouts.
+
+- You can change movement, Jump, Attack, Special, Dodge, Block and Pause. Turn off **Jump with Up** to aim up without jumping. The dedicated Jump key still works.
+- Reusing one of your keys swaps the two actions. Taking another player’s key requires confirming the swap. For an empty Pause slot, choose a free key. Press Esc to cancel an edit. Menu and gamepad controls stay the same.
+- Changes save automatically for all four players in this browser. **Session only** indicates unavailable browser storage. **Reset P1** through **Reset P4** restore the selected player’s defaults and flag any swaps needed with other players.
 
 **Controller setup.** Open **Gamepads** on the title screen, in the lobby, in Settings or while paused. Connect a controller, focus the game and press a button to reveal it. Press any button or move a stick to identify a pad. The display shows buttons, both sticks and analog trigger pressure in real time. If an embedded browser blocks controllers, open [the game directly](https://vesanieminen.github.io/agentti-jotain/).
 

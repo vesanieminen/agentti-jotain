@@ -21,7 +21,7 @@
   const key=(id,week)=>'vaista.solo.v1.'+(week?'weekly.':'')+id;
   const memory=new Map();
   const valid=run=>run && Number.isSafeInteger(run.peak) && run.peak>0 &&
-    Number.isSafeInteger(run.seed) && ['artio','agent','kipina','karhu'].includes(run.kind) &&
+    Number.isSafeInteger(run.seed) && ['artio','agent','kipina','karhu','roni','toni'].includes(run.kind) &&
     typeof run.tape==='string' && /^[\x40-\xcf]+$/.test(run.tape);
   class SoloRun {
     static unpack(code){return unpack(code)}

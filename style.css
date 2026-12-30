@@ -704,3 +704,37 @@ h1{font-size:clamp(31px,6.6cqh,76px);letter-spacing:.01em;text-shadow:.05em .07e
   .prize span{font-size:.84em}
   .resultActions:has(.postWeekly) .smallBtn{font-size:3.75cqw;padding:0 .42em}
 }
+
+/* Six fighters, independent of the four seats in a match. */
+.roster.cast{grid-template-columns:repeat(6,minmax(0,1fr));gap:min(1cqw,14px)}
+.cast .candidate .name{font-size:clamp(13px,min(2.16cqw,3.8cqh),25px);padding:0 2%;white-space:nowrap}
+.cast .candidate .slotControls{font-size:clamp(11px,min(1.35cqw,2.1cqh),16px);display:flex;justify-content:center;align-items:center;height:3em;padding:.3em .45em}
+.candidate .slotControls span+span:before{content:' · '}
+.cast .candidate canvas{height:min(32cqh,20cqw,236px)}
+@container arena (max-height:520px) and (orientation:landscape){
+  .cast .candidate canvas,.lavaSetup .cast .candidate canvas{height:clamp(50px,100cqh - 206px - var(--safe-b) - var(--safe-t),min(36cqh,20cqw))}
+  .cast .candidate .slotControls{font-size:clamp(10px,1.52cqw,14px);padding:.16em .4em;height:2.7em}
+  .cast .candidate .name{font-size:clamp(11px,2.15cqw,19px)}
+}
+@container arena (max-aspect-ratio:1/1){
+  .roster.cast{grid-template-columns:repeat(3,minmax(0,1fr));gap:min(1.7cqw,1.2cqh)}
+  .cast .candidate canvas,.lavaSetup .cast .candidate canvas{height:min(18cqh,33cqw)}
+  .cast .candidate .slotControls{font-size:clamp(11px,3cqw,18px)}
+  .cast .candidate .name{font-size:clamp(14px,4.2cqw,24px)}
+}
+@container arena (max-aspect-ratio:1/1) and (max-height:675px){
+  .lavaSetup .cast .candidate canvas{height:min(14cqh,29cqw)}
+}
+@container arena (max-width:970px) or (max-aspect-ratio:1/1){
+  .cast .candidate .slotControls{flex-direction:column}
+  .candidate .slotControls span+span:before{content:none}
+}
+@container arena (max-height:320px) and (orientation:landscape){
+  .candidate[aria-pressed=true] .castTag{font-size:0;padding:4px 9px 4px 5px}
+  .candidate[aria-pressed=true] .castTag svg{font-size:13px}
+}
+#stage.cinematic #touch{visibility:hidden;pointer-events:none}
+.drops{margin-top:1em;border-color:#ffc942}
+.itemList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:.9em 1.1em;margin-top:1em}
+.itemList>div{display:flex;align-items:center;gap:.8em;color:#d9e3ff;line-height:1.16}
+.itemList canvas{width:2.5em;height:2.5em;image-rendering:pixelated}

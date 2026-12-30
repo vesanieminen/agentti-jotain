@@ -657,6 +657,10 @@
       };
     }
 
+    if(action==='hammer'){
+      ({x,y,nx,ny,tilt,front,rear,near:hand1,far:hand2,nearElbow:elbow1,farElbow:elbow2}=hammerPose(f));
+      ear=false;gun=null;
+    }
     if(isCone){
       cape(nx-1,ny,t,wave,fall);
       if(behind) pole(...shaft);
@@ -676,7 +680,7 @@
     if(!isCone&&!tieInFront) tie(nx,ny,t,wave);
     if(striking) head(true,nx-1,ny-2,-.01,0,false);
     else head(isCone,nx,ny-(action==='shoot'?2:0),tilt,t,action==='hurt');
-    if(isCone && !behind) pole(...shaft);
+    if(isCone && !behind && action!=='hammer') pole(...shaft);
     if(!isCone&&gun) pistol(...gun);
     hand(isCone,...hand2);
     sleeve(isCone,nx-3,ny+3,...elbow1,...hand1,true);
@@ -1195,6 +1199,9 @@
         }
       }
     }
+    if(action==='hammer'){
+      ({x,y,nx,ny,tilt,front,rear,near,far,nearElbow,farElbow}=hammerPose(f));
+    }
     if(!bear)pony(nx,ny,tilt,t,speed,fall);
     strideLeg(bear,x-3,y,rear,false);
     strideLeg(bear,x+3,y,front,true);
@@ -1205,6 +1212,510 @@
     streetArm(bear,nx,ny,nearElbow,near,true);
     fist(bear,near);
     if(effect)effect();
+  }
+
+  // Roni and Toni. Shared chestnut hair and sneakers, individual silhouettes,
+  // haircuts and weapons. The solid black stripes remain on alternate shirts.
+  const chestnut={1:'452033',2:'723336',3:'97422b',4:'bd602d',5:'e58939',6:'ffd381',
+    m:'201a31',n:'302944',v:'46456a',a:'757baa',B:'252038'};
+  const band={
+    roni:[
+      uniform(chestnut,{A:'075039',D:'05904a',E:'12ce4b',H:'52fa61',K:'c0ff8d',c:'2afb75',C:'c0ff86'}),
+      uniform(chestnut,{A:'283f72',D:'2867bd',E:'29a3e6',H:'44d9ff',K:'b0fcff',c:'39e3fd',C:'c0ffff'}),
+      uniform(chestnut,{A:'7c2d40',D:'d24632',E:'ff8328',H:'ffb637',K:'ffea91',c:'ffaf30',C:'ffef91'}),
+      uniform(chestnut,{A:'551258',D:'a22092',E:'ef43b1',H:'ff64cc',K:'ffade4',c:'ff69bf',C:'ffd6e4'})
+    ],
+    toni:[
+      uniform(chestnut,{A:'1d296d',D:'1647cb',E:'167bff',H:'3cb5ff',K:'8aefff',c:'35aeff',C:'9efbff'}),
+      uniform(chestnut,{A:'651a34',D:'b22843',E:'fc3451',H:'ff7267',K:'ffb28e',c:'ff5866',C:'ffccb0'}),
+      uniform(chestnut,{A:'3b226d',D:'6b28cd',E:'a258fe',H:'ca95ff',K:'f3ddff',c:'d384ff',C:'efd2ff'}),
+      uniform(chestnut,{A:'664221',D:'cf820d',E:'ffe129',H:'fff567',K:'fff8d4',c:'ffdd42',C:'fffcdc'})
+    ]
+  };
+  const specs=[
+    '.....................##..',
+    '................##..#5#..',
+    '..........##...#55##45#..',
+    '..........#4###4555544#..',
+    '.........#444455556554#..',
+    '........#4444456665544###',
+    '......##445545554444344#.',
+    '......#345644543332334#..',
+    '.....#3355444332222234#..',
+    '...##33444332211111233##.',
+    '...#32332221111eee1122#..',
+    '..#2322211223eeppppp##...',
+    '..#222133332eepPPPPpp#...',
+    '.#1221334322epPPPPPPpp#..',
+    '.#122134321eeppppppppp#..',
+    '.#12123222##############.',
+    '.#11#####m#fLCLKL##fCLL#.',
+    '..##spp#21#LCp#pL##Lp#p#.',
+    '..#ePsep21#Cpp#pL##pp#p#.',
+    '..#espep21#Cpp#pp#p#p#p#.',
+    '...#spe1ee#spPppp#p#ppP#.',
+    '....#yeeeep######pPe###..',
+    '.....##seeppppppppppp#...',
+    '.......#sepPp#pppppp##...',
+    '........#seppp#ffff#p#...',
+    '.........##sepp####p#....',
+    '...........##sepppp#.....',
+    '.............######......'
+  ];
+  const rocker=[
+    '.........##...............',
+    '...##.....##..##..........',
+    '...#5##...#5##55#.........',
+    '....#45###445355#.........',
+    '....#355655544445#........',
+    '....#3445554444455###.....',
+    '..##44334433334454445##...',
+    '.#45544333322233444443#...',
+    '..#3455443222233323334##..',
+    '####33443211111222223334#.',
+    '.#343222112232211111122#..',
+    '..#322113334432eepppe##...',
+    '.#221234554332epPPPPpp#...',
+    '.#11234433222epPPPPPPp#...',
+    '.#11233111eeeeepppppppp#..',
+    '.#11221eeep###pppppp##p#..',
+    '..####21seppppppppppppp#..',
+    '.#eppe#1seppp#ppppppp#p#..',
+    '.#psepe1seppp#pPPPPpp#p#..',
+    '.#pepee#seppp#pPPPPpp#p#..',
+    '..#hse1#seeeppppppppeep#..',
+    '...##1##sepppppppppppp#...',
+    '.......#seppp#ppppppp##...',
+    '........#seppp#fffff#p#...',
+    '.........#seepp##ff#p#....',
+    '..........##seepp##p#.....',
+    '............########......'
+  ];
+  function brotherHead(blue,x,y,a,t){
+    const blink=(t+39)%157<5;
+    const shine=(t+33)%146;
+    stamp(blue?rocker:specs,x,y,11,blue?25:26,a,(col,u,v)=>{
+      if(blink&&v>=17&&v<=19&&(u===(blue?13:14)||u===21))return v===18?'#':'p';
+      if(!blue&&shine<12&&u+v===shine+27&&v>=16&&v<=20&&u>10&&col!=='#')return 'f';
+      return col;
+    });
+  }
+
+  function sneaker(x,y,foot,near){
+    const [fx,fy,bend=2]=foot,kx=(x+fx)/2+bend,ky=(y+fy-3)/2-1;
+    const points=[x,y,kx,ky,fx,fy-4];
+    trace('#',points,7);trace(near?'n':'m',points,5);
+    line(x-1,y,kx-1,ky-1,2,near?'v':'n');
+    line(kx+1,ky,fx+1,fy-4,2,near?'v':'n');
+    line(kx-1,ky,kx+1,ky+1,1,near?'a':'v');
+    box(fx-3,fy-6,6,6,'#');box(fx-3,fy-3,10,3,'#');
+    box(fx-2,fy-4,8,3,'#');box(fx-2,fy-5,4,4,near?'E':'D');
+    box(fx,fy-4,3,2,'m');box(fx+2,fy-3,3,2,near?'H':'E');
+    box(fx-2,fy-2,8,1,near?'h':'W');
+    dot(fx-1,fy-4,'K');dot(fx+2,fy-4,'W');dot(fx+1,fy-3,'f');
+  }
+  function stripes(blue,x,y,nx,ny){
+    const w=blue?7:6;
+    const h=max(3,round(y-ny));
+    line(x-w+1,y,x+w-1,y,4,'#');
+    line(x-w+1,y,x+w-1,y,2,'v');
+    box(x+1,y-1,4,3,'#');box(x+2,y,2,1,'h');
+    for(let i=0;i<h;i++){
+      const left=round(mix(nx,x,i/h))-w;
+      const stripe=(i+5)%6<3;
+      box(left,ny+i,w*2+1,1,'#');
+      box(left+1,ny+i,w*2-1,1,stripe?'D':'i');
+      box(left+4,ny+i,w*2-5,1,stripe?'E':'m');
+      box(left+w-1,ny+i,w+1,1,stripe?'H':'n');
+      if(stripe&&i%6===1)box(left+w+1,ny+i,3,1,'K');
+    }
+    line(nx-4,ny,nx+4,ny,3,'#');
+    line(nx-1,ny,nx+3,ny,2,'s');
+    if(blue) {
+      line(nx-4,ny+1,x+1,y-2,2,'#');
+      line(nx-3,ny+1,x+1,y-3,1,'a');
+      dot(nx-2,ny+3,'h');
+    }
+  }
+  function brotherArm(nx,ny,elbow,handPos,near){
+    const [ex,ey]=elbow,[hx,hy]=handPos;
+    const x=nx+(near?-5:5),y=ny+2;
+    const joints=[x,y,ex,ey,hx,hy];
+    trace('#',joints,6);trace(near?'e':'s',joints,4);
+    line(ex,ey-1,hx,hy-1,2,near?'P':'p');
+    line(x,y,ex,ey,7,'#');line(x,y,ex,ey,5,near?'m':'i');
+    line(x,y,ex,ey,3,near?'E':'D');
+    line(x-1,y-1,ex-1,ey-1,1,near?'H':'E');
+    line(x,y,x,y+1,5,near?'H':'E');
+    line(x-1,y-1,x+1,y-1,1,near?'K':'H');
+    const wx=mix(ex,hx,.65),wy=mix(ey,hy,.65);
+    line(wx,wy,wx,wy,6,'#');
+    box(wx-2,wy-2,4,4,'m');box(wx-2,wy-2,3,1,'a');
+    dot(wx,wy,'K');
+  }
+  function grip([x,y],near){
+    line(x,y,x+1,y,6,'#');
+    line(x,y,x+1,y,4,'s');
+    box(x-1,y-2,4,3,near?'p':'e');
+    box(x-1,y-2,3,1,near?'P':'p');dot(x+1,y,'s');
+  }
+
+  const spool=[
+    '...#####...',
+    '..#KHHHE#..',
+    '.#KHDAADE#.',
+    '#KHD#ff#DE#',
+    '#HE#ffKf#D#',
+    '#HE#KccK#D#',
+    '#EE#fKff#D#',
+    '#DEDAff#DA#',
+    '.#DEDDDD#..',
+    '..#DAAAA#..',
+    '...#####...'
+  ];
+  function yoyo([x,y],t){
+    stamp(spool,x,y,5,5,0);
+    const a=round(t*.32*4/PI)*PI/4;
+    line(x-2*cos(a),y-2*sin(a),x+2*cos(a),y+2*sin(a),1,'A');
+    dot(x,y,'Y');
+  }
+  // An angular solid-body guitar. Rotate the neck around the fret hand
+  // so its strings and tuning pegs stay aligned during overhead swings.
+  const guitar=[
+    '............###......',
+    '..........##KK#......',
+    '........##KHEE#......',
+    '......##KHHED#.......',
+    '....##KHHEDD##.......',
+    '..##KHHEEDDDHH##.....',
+    '##KHHEED#AA##EEH##...',
+    '#KHHEDDD#ff#EEEHHK###',
+    '.#HEEDDD#hh#EEEEHHKK#',
+    '..#EEDDD#ff#EEDDDDD#.',
+    '...#EDDDAhh#EEDDAA#..',
+    '..#EDDKDA##DEEDA##...',
+    '.#EDDDAAAA#DEDA#.....',
+    '#EDDAAAA###.#DA#.....',
+    '#DAAA###.....#A#.....',
+    '.####.........##.....'
+  ];
+  function axe([x,y,a],t){
+    const c=cos(a),s=sin(a);
+    const point=(u,v)=>[x+u*c-v*s,y+u*s+v*c];
+    const rod=(u,v,w,h,size,col)=>line(...point(u,v),...point(w,h),size,col);
+    stamp(guitar,x,y,11,8,a);
+    rod(-3,0,30,0,5,'#');
+    rod(-3,0,29,0,3,'n');
+    rod(28,1,33,-1,6,'#');
+    rod(27,1,33,-1,4,'D');
+    rod(27,0,32,-2,2,'H');
+    for(let j=0;j<3;j++){
+      rod(28+j*2,-2-j*.6,28+j*2,-2-j*.6,2,'#');
+      dot(...point(28+j*2,-3-j*.6),'h');
+    }
+    rod(-3,-1,29,-1,1,'P');
+    rod(-3,1,28,1,1,'J');
+    for(let i=9;i<=26;i+=3)rod(i,-1,i,1,1,'v');
+    rod(-4,-2,-4,2,2,'K');
+    dot(...point(-6,2),'y');
+    dot(...point(-4,4),'f');
+    if((t+23)%114<6)glint(...point(31,-2),2);
+  }
+
+  function brotherSprite(p,time){
+    const blue=p.kind==='toni',f=p.frame||0,t=time+(p.id||0)*17;
+    const ease=q=>.5-.5*cos(PI*clamp(q));
+    const hold=(start,hit,last,end)=>ease((f-start)/(hit-start))-ease((f-last)/(end-last));
+    const bob=round(sin(t*(blue?.136:.105))),rock=sin(.139*t);
+    const action=p.action;
+    let x=0,y=-13,nx=1,ny=(blue?-26:-25)+bob,tilt=-.04+rock*.03;
+    let rear=[-9,0,1],front=[8,0,2];
+    let near=[-8,-13+bob],far=[13,-20-bob],nearElbow=[-11,-17+bob],farElbow=[10,-14];
+    let disk=[17+2*rock,-8+bob],slack=[14,-14];
+    let guitarPose=[-8,-11+bob,-.24+rock*.035],strum=sin(t*.19),fret=17,pick=3;
+    let effect=null;
+    if(action==='run'){
+      const phase=f*(blue?.38:.44),step=cos(phase),lift=sin(phase);
+      const foot=dir=>{
+        const push=max(0,dir*lift);
+        return [dir*step*12-5*push,-8*push,2+push*4];
+      };
+      rear=foot(-1);front=foot(1);
+      const bump=round(abs(step)*2);
+      x=1;y=-11-bump;nx=blue?5:7;ny=-23-bump;tilt=.13+.05*step;
+      near=[-6-step*10,ny+6-4*step];far=[11+step*8,ny+5-step*3];
+      nearElbow=[-8-step*6,ny+7];farElbow=[9+step*4,ny+8];
+      disk=[-21-2*step,-19+4*lift];slack=[-18,-13+3*step];
+      guitarPose=[-6,-11-bump,-.22+.12*step];fret=21;
+    }else if(action==='jump'||action==='fall'){
+      const up=action==='jump',u=up?ease(f/7):1-ease(f/12);
+      x=-1;nx=up?1:4;ny=-25;tilt=up?-.16:.18;
+      rear=[-13,-1-5*u,1];front=[8,-3-6*u,5];
+      near=[-15,-16+4*u];far=[16,-22-7*u];
+      nearElbow=[-9,-15];farElbow=[12,-17-u*3];
+      disk=[20+6*u,-37+32*u];slack=[25,-31+19*u];
+      guitarPose=[-5,-13,-.09-.48*u];
+    }else if(action==='hurt'){
+      const kick=1-ease(f/18);
+      x=-1;nx=-3-4*kick;ny=-22;tilt=-.17-.38*kick;
+      rear=[-7,-3,1];front=[11,-5,2];
+      near=[-17,-14];far=[9,-19];
+      nearElbow=[-12,-16];farElbow=[6,-14];
+      disk=[24,-20-9*kick];slack=[20,-19];
+      guitarPose=[-1,-9,-.47-.43*kick];strum=-2;
+    }else if(action==='dodge'){
+      const u=hold(-1,4,10,17);
+      y=-13+6*u;nx=2+7*u;ny=-25+10*u;tilt=.37*u;
+      front=[8+6*u,0,1];rear=[-10-4*u,0,3];
+      near=[-11,-10+4*u];far=[9+6*u,-19+8*u];
+      nearElbow=[-10,-15+6*u];farElbow=[8,-15+6*u];
+      disk=[-24,-10+2*rock];slack=[-17,-6];
+      guitarPose=[-6,-10+3*u,-.37+.31*u];
+    }else if(action==='victory'){
+      const k=f%132,u=ease((k-5)/16)-ease((k-103)/20);
+      if(blue){
+        nx=1-3*u;ny-=round(abs(rock)*3*u);tilt-=u*(.24+.19*rock);
+        guitarPose=[-6+3*u,-12+bob-3*u,-.37-u*(.42+.2*rock)];
+        strum=2.2*sin(.57*t);fret=17+4*sin(t*.22);
+        if(u>.3)effect=()=>{
+          for(let i=0;i<3;i++){
+            const phase=(k+18*i)%54;
+            note(20+5*i+2*sin(phase*.21),-23-phase*.57,i%2);
+          }
+        };
+      }else{
+        const a=PI*2*clamp((k-18)/66)*2;
+        far=[14,-21-7*u];farElbow=[10,-17-4*u];
+        near=[-9+11*u,-13-5*u];
+        disk=[17+6*u+10*u*sin(a),far[1]+13+7*u*(cos(a)-1)];
+        slack=[mix(near[0],far[0],1-u),near[1]];
+        tilt=.12*sin(a)*u;
+        effect=()=>glint(disk[0]+4,disk[1]-3,round(3*sin(a)));
+      }
+    }
+    if(action==='yoyo'||action==='walk'||action==='reel'){
+      const low=action==='walk',pull=action==='reel';
+      const hit=pull?7:low?5:4,last=pull?10:low?12:10;
+      const wind=hold(-1,hit-2,hit-1,hit+1);
+      const u=hold(hit-2,hit+1,last-1,pull?18:last+9);
+      const pop=pull?hold(15,19,22,32):0;
+      y=-13+3*wind+(low?6:1)*u;
+      x=-2*wind+2*u;nx=1-7*wind+6*u-2*pop;
+      ny=y-12+2*wind+u-2*pop;tilt=.25*u-.18*wind-.26*pop;
+      rear=[-9-6*u,0,1];front=[9+2*wind,0,2+4*u];
+      near=[-9+5*wind-5*u,-14-6*wind+4*u+2*pop];nearElbow=[-11,-17+3*u];
+      far=[12-5*wind+11*u+4*pop,-20+9*wind+(low?12:-2)*u-16*pop];
+      farElbow=[9-4*wind+7*u+3*pop,-13+4*wind+(low?7:-6)*u-11*pop];
+      const dx=16-16*wind+u*(pull?52:low?33:36)+12*pop;
+      const dy=-8-4*wind-(low?-2:14)*u-34*pop;
+      disk=[dx,dy];slack=null;
+      if(u>.3){
+        const sign=f<last?1:-1;
+        const tail=pull?min(27,sign>0?27:X-3-dx):18;
+        for(let i=-1;i<=1;i+=2){
+          const sy=dy+i*4;
+          line(dx-sign*tail,sy+i*2,dx,sy,1,'c');
+          line(dx-sign*tail*.6,sy,dx,sy,1,'C');
+        }
+        if(low){
+          for(let i=0;i<6;i++){
+            const k=(i*5+f*3)%23;
+            box(dx-k,-2-k*.28+sin(i)*2,2,2,i%2?'Y':'c');
+          }
+        }
+        const radius=pull?10:8;
+        effect=()=>{
+          arc(dx,dy,radius,radius,f*.61,f*.61+5,3,'c');
+          glint(dx+5,dy-3,3+f%3);
+        };
+      }else if(pop>.2){
+        arc(11,-24,24,28,.8,-1.47,6*pop,'c');
+        effect=()=>glint(dx,dy+2,round(7*pop));
+      }
+    }else if(action==='orbit'){
+      const u=hold(1,4,11,22),a=-PI*2*clamp((f-3)/10);
+      x=-u;nx=2-6*u;ny=-25+u;tilt=-.25*u;
+      rear=[-10,0,2];front=[9+2*u,0,1];
+      near=[-8-7*u,-13-3*u];nearElbow=[-10,-15];
+      far=[13+2*u,-20-17*u];farElbow=[10+2*u,-14-12*u];
+      disk=[mix(17,3+27*cos(a),u),mix(-8,-55+9*sin(a),u)];slack=null;
+      if(u>.35){
+        arc(3,-55,28,10,a+4.8,a,6*u,'c');
+        arc(3,-55,23,7,a+3.1,a+.2,2*u,'c');
+        effect=()=>glint(disk[0]-3,disk[1]-3,4-f%3);
+      }
+    }else if(action==='zip'){
+      const u=hold(-2,2,12,25);
+      nx=-u;ny=-25;tilt=-.18*u;
+      front=[8,-7*u,4];rear=[-9-4*u,-u,1];
+      near=[-8-6*u,-13+4*u];nearElbow=[-10,-14];
+      far=[13+2*u,-20-15*u];farElbow=[9+2*u,-14-12*u];
+      disk=[17-6*u,-8-45*u];slack=null;
+      if(f<14){
+        const drift=f*.75;
+        for(const i of [-1,1]){
+          const x=i*14;
+          trace('c',[x,-34+drift,x-i*2,-8+drift,x+i*4,4+drift],2);
+          box(x,7+drift,2,4,'C');
+        }
+        arc(1,-23,18,33,.98,-1.82,5,'c');
+        effect=()=>glint(disk[0]+3,disk[1],5-f%3);
+      }
+    }else if(action==='trick'){
+      const u=hold(0,4,17,28),a=-(f-3)*PI/6;
+      nx=2+3*u*cos(a);ny=-24+3*u;tilt=.15*sin(a);
+      rear=[-9-3*u,0,2];front=[8+3*u,0,3];
+      far=[13+5*cos(a)*u,-20+8*sin(a)*u];farElbow=[8,-16];
+      near=[-8-7*cos(a)*u,-13-5*sin(a)*u];nearElbow=[-13,-15];
+      disk=[mix(17,39*cos(a),u),mix(-8,-24+22*sin(a),u)];slack=null;
+      if(u>.27){
+        arc(0,-24,40,23,a+4.9,a+.05,6*u,'c');
+        arc(0,-24,44,27,a+4,a+1,3*u,'c');
+        effect=()=>{
+          arc(0,-24,40,23,.18,2.88,5*u,'c');
+          glint(disk[0],disk[1],4-f%3);
+        };
+      }
+    }else if(action==='riff'||action==='shred'||action==='stage'){
+      const rise=action==='stage',high=action!=='riff',hit=rise?1:5;
+      const wind=rise?0:hold(-1,3,4,6);
+      const u=hold(hit-2,hit+2,13,rise?29:25);
+      const swing=ease((f-hit+2)/10);
+      nx=1-5*wind+(high?-2:6)*u;ny=-25+4*wind+(high?-1:3)*u;
+      x=-2*wind+2*u;y=-13+3*wind;tilt=high?-.2*u:.25*u;
+      front=[9+3*u,rise?-6:0,3];rear=[-9-4*u,rise?-1:0,2];
+      // Grip the neck with both hands, swinging the heavy body outwards.
+      const start=-.39-.2*wind;
+      const a=mix(start,high?mix(2.42,1.47,swing):mix(2.71,3.54,swing),u);
+      const handX=mix(-8-3*wind+17*cos(start),high?18:19,u)+8*sin(u*PI);
+      const handY=mix(-10+2*wind+17*sin(start),high?mix(-20,rise?-32:-39,swing):-22,u);
+      guitarPose=[handX-17*cos(a),handY-17*sin(a),a];
+      fret=18+3*u;pick=3+9*u;
+      if(f>=hit-1&&f<16){
+        if(high){
+          arc(0,-30,32,rise?25:34,.5,-2.05,9*u,'c');
+          arc(0,-30,27,rise?17:28,.36,-1.91,3*u,'c');
+          if(rise){
+            for(let i=-1;i<=1;i++){
+              const sy=13+7*sin(f*.52+i);
+              shape('c',[9*i-4,-6,9*i+3,-6,9*i+2,sy]);
+              shape('C',[9*i-2,-6,9*i+2,-6,9*i+1,sy*.73]);
+            }
+          }
+        }else{
+          arc(6,-22,40,23,-1.37,1.04,9*u,'c');
+          arc(6,-22,43,26,-1.25,1.27,3*u,'c');
+        }
+        effect=()=>glint(guitarPose[0]+5,guitarPose[1]-4,3+f%4);
+      }
+    }else if(action==='slide'){
+      const u=hold(-1,3,12,23);
+      nx=1-6*u;ny=-25+7*u;y=-13+6*u;tilt=-.31*u;
+      front=[9+16*u,0,3];rear=[-9-6*u,0,3];
+      guitarPose=[-6+3*u,-10+3*u,-.39+.32*u];
+      strum=2.5*sin(t*.71);
+      if(f>=3&&f<17){
+        for(let i=0;i<9;i++){
+          const dx=(3*f+7*i)%24;
+          line(-9-dx,-3,-14-dx,-3-i%4,1,i%2?'c':'C');
+        }
+        effect=()=>arc(14,-7,22,12,-1.22,.72,5*u,'c');
+      }
+    }else if(action==='chord'){
+      const wind=hold(0,7,9,12),u=hold(7,11,20,34);
+      nx=1+3*wind-6*u;ny=-25+3*wind;tilt=.18*wind-.24*u;
+      front=[9+5*u,0,1];rear=[-9-2*u,0,3];
+      guitarPose=[-6+3*u,-10+3*wind-4*u,-.39-.32*wind+.15*u];
+      strum=-2*wind+3*sin((f-8)*.69)*u;
+      if(f>=9&&f<25){
+        const radius=31+4.6*min(9,f-9),strength=hold(8,10,18,25);
+        for(let i=0;i<3;i++){
+          const r=radius-i*11;
+          if(r>10){
+            arc(0,-23,r,.8*r,-.52,.52,8*strength,'c');
+            const a=(i-1)*.34;
+            note(r*cos(a)-2,-23+.8*r*sin(a),i===1);
+          }
+        }
+        effect=()=>{
+          const path=[];
+          for(let i=0;i<12;i++){
+            const h=i%2?1:-1;
+            path.push(9+(radius-14)*i/11,-20+strength*h*(1+abs(sin(t*.4+i))*i*.65));
+          }
+          trace('D',path,4);trace('C',path,2);
+          glint(11,-20,3+f%4);
+        };
+      }else if(wind>.44)effect=()=>glint(-7,-12,round(6*wind));
+    }else if(action==='amp'){
+      const wind=hold(0,6,7,10),u=hold(6,9,19,33);
+      nx=1-3*wind+4*u;ny=-25-3*wind+6*u;y=-13+4*u;tilt=.23*u-.16*wind;
+      front=[9+5*u,0,4];rear=[-9-5*u,0,3];
+      guitarPose=[-6+23*wind+20*u,-11-30*wind+3*u,-.39+2*wind-.96*u];
+      pick=3+7*u;fret=18-2*wind;
+      if(f>=9&&f<24){
+        const d=ease((f-9)/6);
+        for(const side of [-1,1]){
+          for(let i=0;i<9;i++){
+            const x=side*(8+5*i)*d;
+            const h=round((.44+.56*abs(sin(i+f*.42)))*sin(PI*clamp((f-8-.6*i)/11))*(25-i));
+            if(h<2)continue;
+            box(x-1,-h,3,h,'D');box(x-1,-h,3,h*.45,'c');box(x-1,-h,3,2,'C');
+            box(x-1,-h-4,2,2,'C');
+          }
+        }
+        effect=()=>{
+          arc(0,-4,52*d,6,.05,PI-.05,4,'c');
+          if(f<=16)glint(11,-6,16-f);
+        };
+      }
+    }
+    if(action==='hammer'){
+      ({x,y,nx,ny,tilt,front,rear,near,far,nearElbow,farElbow}=hammerPose(f));
+      guitarPose=null;disk=null;
+    }
+    // The string stays behind the shirt when the yo-yo trails the runner.
+    const string=()=>{
+      const path=slack?far.concat(slack,disk):far.concat(disk);
+      trace('A',path,2);trace('C',path);
+      yoyo(disk,t);
+    };
+    if(!blue&&disk&&disk[0]<0)string();
+    sneaker(x-3,y,rear,false);
+    sneaker(x+3,y,front,true);
+    if(blue&&guitarPose){
+      const [gx,gy,a]=guitarPose;
+      far=[gx+fret*cos(a),gy+fret*sin(a)];
+      near=[gx+pick*cos(a)-strum*1.6*sin(a),gy+pick*sin(a)+strum*1.6*cos(a)];
+      farElbow=[(nx+far[0])/2+7,(ny+far[1])/2+5];
+      nearElbow=[(nx+near[0])/2-7,max(ny+3,(ny+near[1])/2+4)];
+    }
+    brotherArm(nx,ny,farElbow,far,false);
+    stripes(blue,x,y,nx,ny);
+    brotherHead(blue,nx,ny,tilt,t);
+    if(blue&&guitarPose)axe(guitarPose,t);
+    if(!blue&&disk&&disk[0]>=0)string();
+    grip(far,false);
+    brotherArm(nx,ny,nearElbow,near,true);grip(near,true);
+    if(effect)effect();
+  }
+
+  function note(x,y,high){
+    const col=high?'C':'c';
+    box(x-1,y,4,2,col);box(x,y-1,3,1,col);
+    box(x+2,y-6,1,7,col);line(x+2,y-6,x+5,y-4,2,col);dot(x,y,'f');
+  }
+
+  // The actual hammer is rendered with the shared pickup overlay. All six
+  // fighters grip its handle at the same pivot in local sprite space.
+  function hammerPose(frame){
+    const ease=q=>.5-.5*cos(PI*clamp(q));
+    const wind=ease(frame/4)-ease((frame-4)/4);
+    const u=ease((frame-5)/5)-ease((frame-15)/16);
+    return {x:-2*wind+2*u,y:-12+3*u,nx:-5*wind+6*u,ny:-24-2*wind+6*u,
+      tilt:-.18*wind+.27*u,rear:[-10-4*u,0,2],front:[9+4*u,0,2],
+      far:[10,-20],near:[6,-17],farElbow:[10-4*wind,-16+4*u],
+      nearElbow:[-6-4*wind+6*u,-13+3*u]};
   }
 
   // A short ring keeps only the last few frames, so reflections and ghost
@@ -1229,9 +1740,10 @@
       cursor=(cursor+1)%40;
       if(cell.key) poses.delete(cell.key);
       ink.fill(0);
-      const palette=kits[p.kind]||uniforms;
+      const palette=band[p.kind]||kits[p.kind]||uniforms;
       C=palette[p.variant]||palette[0];
-      if(kits[p.kind]) streetSprite(p,time);
+      if(band[p.kind])brotherSprite(p,time);
+      else if(kits[p.kind]) streetSprite(p,time);
       else sprite(p,time);
       cell.ctx.putImageData(bitmap,0,0);
       cell.key=key;
@@ -1249,14 +1761,15 @@
     const isCone=kind==='artio';
     const blink=(Math.floor(tick)+39)%157<5;
     const shine=(Math.floor(tick)+51)%180;
-    const key=kind+variant+':'+(isCone||kits[kind]?Number(blink):min(10,shine));
+    const key=kind+variant+':'+(isCone||kits[kind]||band[kind]?Number(blink):min(10,shine));
     let cell=faces.get(key);
     if(!cell) {
       cell=paintCell(32);
       ink.fill(0);
-      const palette=kits[kind]||uniforms;
+      const palette=band[kind]||kits[kind]||uniforms;
       C=palette[variant]||palette[0];
-      if(kits[kind]){
+      if(band[kind])brotherHead(kind==='toni',-1,12,0,blink?119:0);
+      else if(kits[kind]){
         if(kind==='kipina')stamp(curl,-15,-12,0,0,0);
         newHead(kind==='karhu',kind==='karhu'?0:2,kind==='karhu'?12:10,0,Math.floor(tick),false);
       }else head(isCone,0,isCone?12:9,0,Math.floor(tick),false);

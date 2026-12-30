@@ -3,7 +3,7 @@
 (() => {
   'use strict';
   const stages=['pasila','linna','maki','satama'];
-  const fighters=['artio','agent','kipina','karhu'];
+  const fighters=['artio','agent','kipina','karhu','roni','toni'];
   const version=1, header=12, maxSteps=12000, maxCode=24000;
   const validName=name=>typeof name==='string' && name.length<=14 &&
     name===name.trim() && /^[A-Za-zÀ-ÖØ-öø-ÿ0-9 _-]+$/.test(name) && /[^ _-]/.test(name);

@@ -29,7 +29,7 @@ The gap under **Best** compares your peak with the ghost's peak at the same mome
 
 **Versus** starts with a CPU opponent. Select **CPU** on a fighter card to give a friend that slot. The last surviving climber wins. If the last players fall on the same frame, the highest peak among them breaks the tie. Equal peaks give a draw.
 
-In both modes the lava rises from the start and keeps accelerating. You get one life. Touch the surface and you're out, even during a dodge. The flying sparks are harmless.
+In every Lava mode the lava rises from the start and keeps accelerating. You get one life. Touch the surface and you're out, even during a dodge. The flying sparks are harmless.
 
 - Tap jump to reach the next row. Hold for more height, then jump again near the top of your arc to skip a row. Steer toward the blue springs to vault several platforms at once.
 - Attack rivals to interrupt a landing. Save your up special for a missed jump.
@@ -38,7 +38,7 @@ In both modes the lava rises from the start and keeps accelerating. You get one 
 
 ### Arenas and overtime
 
-Select **Arena** from the title screen or the local lobby. Choosing a map sets it for all modes. In timed fights, use **Time** to cycle between 30 seconds and 1, 2, 3 or 5 minutes. The camera pans with the fighters and zooms out when they spread apart.
+Select **Arena** from the title screen or the local lobby. Choosing a map sets it for all modes. Timed fights default to **two minutes**. You can shorten the timer to 30 seconds or one minute. Hit pauses and Super cutscenes count toward the time limit. The camera pans with the fighters and zooms out when they spread apart.
 
 | Arena | Terrain |
 | --- | --- |
@@ -89,7 +89,35 @@ Double jump, shorten a jump by releasing early, press down through the side plat
 | Up + special | Rising hook, catches ledges | Downward gun boost | Lightning zigzag | Rising frost punch |
 | Down + special | Slam | Smoke dash | Pulse clears projectiles | Counter a hit or reflect a shot |
 
-Kipinä has the highest top speed and takes more knockback. Her airborne dash uses her air dodge. Karhu is slower and harder to launch. Time his counter just before contact. All four fighters can double jump and use an upward special to recover.
+Kipinä has the highest top speed and takes more knockback. Her airborne dash uses her air dodge. Karhu is slower and harder to launch. Time his counter just before contact. All six fighters can double jump and use an upward special to recover.
+
+| Input | Roni · green | Toni · blue |
+| --- | --- | --- |
+| Attack | Throw the yo-yo, strongest at its tip | Swing the guitar |
+| Up + attack | Spin a halo overhead | Shred upward |
+| Down + attack | Sweep the ground with the yo-yo | Slide under shots |
+| Special | Reel a rival in for a follow-up | Blast a power chord |
+| Up + special | Slingshot upward | Leap with the guitar |
+| Down + special | Whirl the yo-yo to reflect shots | Slam the stage on both sides |
+
+### Power-ups
+
+In Quick fight, Free-for-all, Teams, Co-op and Lava Versus, a glowing pickup appears on a dry platform every **15–30 seconds**. Touch it to collect it. The icon and bar on your fighter panel show the active power and time left. Losing a life clears the power. Solo, Weekly and ghost challenges stay free of pickups so a replay follows the same course under the same conditions.
+
+| Pickup | Duration | Effect |
+| --- | --- | --- |
+| Super | Until used or KO'd | Press **Special** without holding up or down to take one life from the nearest vulnerable enemy in a fighter-specific cutscene. Up + Special still works for recovery. |
+| Hammer | 12 s | Hold **Attack** for repeated heavy swings. |
+| Jet boots | 12 s | Run faster and jump higher. |
+| Shield | 9 s | Block up to three normal hits. |
+| Heart | Instant | Heal 45 percentage points, restore air moves and gain brief protection. |
+| Rockets | 10 s | Automatically fire seeking rockets. |
+| Storm | 8 s | Repeatedly strike a nearby enemy with lightning. |
+| Frost | 10 s | Hits briefly slow opponents. |
+| Magnet | 12 s | Draw in nearby fighters and reflect projectiles. |
+| Fury | 11 s | Deal 50% more damage and launch rivals farther. |
+
+The winged Super star usually appears once in a full two-minute match. Some matches have none, and two is the absolute limit, including overtime. All other drops can repeat without a cap. A new pickup replaces an active power, except that Hearts always work alongside it and a charged Super cannot be replaced. Open **How to play** for the illustrated guide.
 
 ### Development
 
@@ -98,7 +126,7 @@ The game uses Canvas 2D and Web Audio. The client runs as static files. Serve th
 - `node --test tests/*.cjs` runs combat, climbing, replay, leaderboard, app manifest and offline cache tests. The server tests use local SQLite.
 - `node tools/standalone.cjs ../vaista.html` builds an offline HTML edition with embedded art, fonts and sounds.
 
-The simulation runs at a fixed 60 Hz. `stages.js` defines arena layouts, `engine.js` owns combat and overtime, and `game.js` controls menus and the match loop. `climb.js` generates Lava routes and controls the climbing CPUs, lava speed and eliminations. `render.js` handles the camera, HUD and effects. `fighters.js`, `platform-art.js` and `lava.js` draw the sprites, stage details and animated lava. `input.js` maps devices and `sound.js` handles audio.
+The simulation runs at a fixed 60 Hz. `stages.js` defines arena layouts, `engine.js` owns combat, power-ups and overtime, and `game.js` controls menus and the match loop. `climb.js` generates Lava routes and controls the climbing CPUs, lava speed and eliminations. `render.js` handles the camera, HUD and effects. `fighters.js`, `platform-art.js` and `lava.js` draw the sprites, stage details and animated lava. `power-art.js` draws pickups and Super cutscenes. `input.js` maps devices and `sound.js` handles audio.
 
 `solo.js` records one input sample per simulation step and replays the saved tape in an independent arena. `replay.js` packs those samples for challenge links and validates a complete run. `online.js` controls the leaderboard, opt-in uploads and sharing. Version or migrate both the replay format and the score API when changing movement physics or course generation. Keep the old simulation available for existing links.
 

@@ -164,10 +164,14 @@
     'jump double land dodge perfect slash spin slam hook boost smoke combo ' +
     'shoot shot2 reload hit heavy launch parry sign ko respawn warning overtime burn spring melt climbMark record ' +
     'kipinaSelect kipinaJump spark flip dive flash bolt pulse ' +
+    'roniSelect roniJump yoyo orbit walk reel zip trick ' +
+    'toniSelect toniJump riff shred slide chord stage amp ' +
+    'itemDrop collect superDrop charged superStart superFire superHit hammer hammerDown rocket block thunder ' +
     'karhuSelect karhuJump knuckle heave stomp clap bound guard counter').split(' '));
-  const stable = new Set('move confirm back pause resume ready count go win respawn record kipinaSelect karhuSelect'.split(' '));
+  const stable = new Set('move confirm back pause resume ready count go win respawn record kipinaSelect karhuSelect roniSelect toniSelect charged superStart'.split(' '));
   const accents = {ko: .46, win: .62, launch: .18, go: .23, perfect: .17, parry: .095,
-    overtime: .6, counter: .19, record: .24};
+    overtime: .6, counter: .19, record: .24, superDrop:.18, charged:.23,
+    superStart:.72, superFire:.68, superHit:.52, hammerDown:.11};
 
   function sound(name) {
     if (cache.has(name)) return cache.get(name);
@@ -263,7 +267,64 @@
         layer(at,26,.12*level,hz*1.52,hz*.57,.4);
       }
     }
+    // Roni's bearing whistles on the throw, then snaps back to his hand.
+    function spool(t,d,v,hz){
+      layer(t,d,.26*v,hz,hz*.29,8,2.4);
+      air(t,d,.41*v,3950,560,12,2.8);
+      chip(t+d*.8,d*.85,.17*v,hz*.28,hz*1.14,24,1.8);
+      ring(t+d*1.56,90,.16*v,hz*1.6);
+    }
+    // A pick scrape and three slightly detuned strings on a crunchy amp.
+    function strum(t,d,v,hz,bend=1){
+      air(t,50,.44*v,4200,650);
+      for(const [i,r] of [1,1.497,2.012].entries()){
+        const f=hz*r;
+        chip(t+9*i,d,v*.23,f*1.018,f*bend,3,2.5);
+        chip(t+9*i,d*.8,v*.12,f*2.99,f*3*bend,2,3.8);
+        layer(t+10*i,d*.57,v*.075,f*5,f*4.97*bend);
+      }
+    }
     switch (name) {
+      case 'roniSelect':
+        spool(0,141,1,710);crack(238,.53);ring(241,298,.22,1270);break;
+      case 'roniJump':
+        chip(0,118,.21,272,761,7,2.6);air(0,89,.29,820,3100);ring(89,90,.12,1340);break;
+      case 'yoyo':spool(0,141,.91,780);break;
+      case 'orbit':spool(0,187,.89,1060);air(44,131,.32,920,2900);break;
+      case 'walk':spool(0,176,.85,536);air(57,169,.46,420,1470);break;
+      case 'reel':spool(0,188,1,840);blade(204,.68);crack(318,.5);break;
+      case 'zip':chip(0,219,.33,196,1318,26);spool(45,99,.81,1150);break;
+      case 'trick':
+        for(let i=0;i<3;i++)spool(i*97,81,.78,768+i*135);
+        break;
+      case 'toniSelect':strum(0,485,.91,123,.96);thump(17,.31);ring(41,294,.1,981);break;
+      case 'toniJump':strum(0,141,.62,192,1.88);air(0,126,.23,1200,4800);break;
+      case 'riff':strum(0,224,.8,138,.72);blade(0,.6);break;
+      case 'shred':strum(0,274,.79,162,1.71);air(31,162,.38,612,2900);break;
+      case 'slide':air(0,301,.51,2900,244,28);strum(22,213,.62,189,.41);break;
+      case 'chord':strum(76,459,1,110);crack(84,.51);thump(91,.45,340);break;
+      case 'stage':strum(0,328,.9,123,2.25);blade(18,.76);break;
+      case 'amp':strum(0,199,.58,211,.43);brass(178,.64);strum(175,395,.95,84);break;
+      case 'itemDrop':ring(0,227,.18,1174);ring(72,260,.18,880);air(0,159,.16,2800,470);break;
+      case 'collect':chip(0,99,.23,540,1190);ring(68,279,.21,1350);break;
+      case 'superDrop':
+        ring(0,575,.27,792);shards(85,.75);layer(0,446,.21,104,550,48,3);break;
+      case 'charged':
+        chip(0,186,.25,210,1221,12);ring(132,457,.23,1100);shards(148,.72);break;
+      case 'superStart':
+        thump(0,.91,557);air(0,425,.61,3100,167,5);
+        layer(46,642,.33,71,550,420,5);shards(218,.72);ring(153,625,.15,664);break;
+      case 'superFire':
+        crack(0,.68);air(0,631,.63,3220,268,16,3);layer(0,602,.42,127,45);
+        chip(155,525,.24,69,758,429,3);air(224,474,.43,416,3302,379);break;
+      case 'superHit':
+        impact(1.05);brass(51,.83);air(50,630,.66,3300,114,10);
+        layer(42,704,.61,92,32,12);shards(90,.92);break;
+      case 'hammer':blade(0,1.24);chip(0,148,.22,296,51,28);break;
+      case 'hammerDown':brass(0,.94);thump(6,.64,233);ring(3,239,.13,921);break;
+      case 'rocket':crack(0,.58);air(0,320,.49,1680,207);chip(0,231,.18,264,872);break;
+      case 'block':ring(0,275,.22,932);chip(2,118,.21,381,873);air(0,61,.38,3970,980);break;
+      case 'thunder':arc(0,123,1,1090,118);thump(29,.72,249);air(15,370,.53,810,124);break;
       case 'move':
         chip(0,46,.18,640,410);
         air(0,30,.19,2300);

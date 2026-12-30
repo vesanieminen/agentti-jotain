@@ -144,3 +144,67 @@ test('new CPU fighters can chase every high platform and compete in Lava',()=>{
     assert.ok(race.done && race.winner===1 && race.players[1].bestHeight>300);
   }
 });
+
+// Capture the pixels uploaded by the real sprite renderer, including portrait
+// crops. This keeps the test runnable under Node without native canvas modules.
+function pixelRenderer(){
+  const source=require('node:fs').readFileSync(require.resolve('../fighters.js'),'utf8');
+  class ImageData{
+    constructor(width,height){
+      this.width=width;
+      this.data=new Uint8ClampedArray(width*height*4);
+    }
+  }
+  const document={createElement(){
+    return {getContext(){return this;},putImageData(image,dx,dy){
+      this.pixels=Buffer.alloc(this.width*this.height*4);
+      for(let y=0;y<this.height;y++){
+        const start=((y-dy)*image.width-dx)*4;
+        this.pixels.set(image.data.subarray(start,start+this.width*4),y*this.width*4);
+      }
+    }};
+  }};
+  const fighters=require('node:vm').runInNewContext(source+'\nFighters',{document,ImageData});
+  const sink={save(){},restore(){},translate(){},scale(){},drawImage(canvas){this.pixels=canvas.pixels;}};
+  return {
+    portrait(kind,tick=0){fighters.portrait(sink,kind,1,tick);return sink.pixels;},
+    frame(kind,action='idle',frame=0,variant=0){
+      fighters.draw(sink,{kind,action,frame,variant,dir:1,ground:true},0);
+      return sink.pixels;
+    }
+  };
+}
+
+test('brothers have their own blinking portraits, four shirt colors and twelve attack poses',()=>{
+  const {portrait,frame}=pixelRenderer();
+  const unique=[];
+  for(const [kind,moves] of Object.entries({
+    roni:{yoyo:6,orbit:7,walk:8,zip:5,reel:10,trick:9},
+    toni:{riff:7,shred:11,slide:8,stage:5,chord:18,amp:14}
+  })){
+    const face=portrait(kind);
+    assert.ok(face.some(Boolean)&&!face.equals(portrait(kind,119)));
+    assert.ok(!face.equals(portrait('agent')));
+    for(let i=0;i<4;i++)unique.push(frame(kind,'idle',0,i));
+    for(const [move,active] of Object.entries(moves))unique.push(frame(kind,move,active));
+  }
+  assert.ok(!portrait('roni').equals(portrait('toni')));
+  for(const [i,pixels] of unique.entries()){
+    assert.ok(pixels.some(Boolean));
+    assert.ok(!unique.slice(0,i).some(other=>other.equals(pixels)));
+    const width=Math.sqrt(pixels.length/4);
+    for(let row=0;row<width;row++){
+      const left=row*width*4+3,right=left+(width-1)*4;
+      assert.equal(pixels[left]+pixels[right],0,'horizontal effects fit inside the sprite');
+    }
+  }
+});
+
+test('each fighter takes a hammer stance, winds up and swings',()=>{
+  const {frame}=pixelRenderer();
+  for(const kind of ['artio','agent','kipina','karhu','roni','toni']){
+    const wind=frame(kind,'hammer',4),hit=frame(kind,'hammer',11);
+    assert.ok(wind.some(Boolean)&&hit.some(Boolean));
+    assert.ok(!wind.equals(frame(kind))&&!wind.equals(hit),kind);
+  }
+});

@@ -6,7 +6,7 @@
   let phase='loading',parent='title',game=null,config,intro=0,outro=0,active=false,t=0,last=0,lag=0,focused=null;
   let isTouch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;
   let prefs={music:.55,sound:.8,lang:'en',shake:true,mute:false,pad:0,touch:'auto',still:matchMedia('(prefers-reduced-motion: reduce)').matches};
-  const defaultLobby=climbing=>({mode:climbing?3:0,stocks:3,seconds:180,difficulty:1,
+  const defaultLobby=climbing=>({mode:climbing?3:0,stocks:3,seconds:120,difficulty:1,
     players:[{kind:'artio',cpu:false},{kind:'agent',cpu:climbing}]});
   const setups={local:defaultLobby(false),lava:defaultLobby(true)};
   let lobby=setups.local;
@@ -150,14 +150,16 @@
   }
   function fighterCards(selected){
     const traits=[say('Scythe · Reflect','Viikate · Heijastus'),say('Pistol · Jet boost','Pistooli · Suihkuhyppy'),
-      say('Skates · Lightning dash','Luistimet · Salamasyöksy'),say('Frost · Counter','Jää · Vastaisku')];
+      say('Skates · Bolt','Luistimet · Salama'),say('Frost · Counter','Jää · Vastaisku'),
+      say('Yo-yo · Reel in','Jojo · Veto'),say('Guitar · Shockwave','Kitara · Paineaalto')];
     return '<div class="roster cast">'+roster.map((kind,i)=>{
-      const color=['#ff8b23','#56baff','#4afad7','#ff6570'][i];
+      const color=['#ff8b23','#56baff','#4afad7','#ff6570','#9afb4f','#6c93ff'][i];
       const current=selected===kind;
       return '<button class="slot candidate" data-do="choose'+i+'" aria-pressed="'+current+'" style="--color:'+color+';--glow:'+color+'46">'+
         '<span class="castTag">'+(current?svg('check')+say('Selected','Valittu'):'0'+(i+1))+'</span>'+
-        '<canvas data-kind="'+kind+'" data-variant="0" data-dir="'+(i<2?1:-1)+'"></canvas>'+
-        '<span class="name">'+View.names[kind]+'</span><span class="slotControls">'+traits[i]+'</span></button>';
+        '<canvas data-kind="'+kind+'" data-variant="0" data-dir="'+(i<3?1:-1)+'"></canvas>'+
+        '<span class="name">'+View.names[kind]+'</span><span class="slotControls"><span>'+
+          traits[i].replace(' · ','</span><span>')+'</span></span></button>';
     }).join('')+'</div>';
   }
   function picker(){
@@ -241,6 +243,29 @@
         major('fight',say('Fight!','Aloita!'),'play'))+'</div>';
     return layer(content);
   }
+  function itemGuide(){
+    const info={
+      super:say('Press Special without ↑ or ↓ to KO the nearest vulnerable rival. Two drops at most per match.',
+        'Paina erikoisliikettä ilman suuntia ↑ ja ↓. Lähin suojaton vastustaja menettää hengen. Enintään kaksi per ottelu.'),
+      hammer:say('Hold Attack to keep swinging.','Pidä isku pohjassa ja heiluta vasaraa.'),
+      heart:say('Heal 45% and restore air moves.','Paranna 45 % ja palauta ilmaliikkeet.'),
+      boots:say('Run faster and jump higher.','Juokse nopeammin ja hyppää korkeammalle.'),
+      shield:say('Block three hits.','Torju kolme osumaa.'),
+      rocket:say('Fire homing rockets automatically.','Ammu automaattisesti hakeutuvia raketteja.'),
+      storm:say('Zap nearby rivals with lightning.','Iske salamalla lähellä oleviin vastustajiin.'),
+      frost:say('Slow enemies with each hit.','Hidasta vihollista joka osumalla.'),
+      magnet:say('Pull in rivals and reflect shots.','Vedä vastustajia lähelle ja heijasta ammukset.'),
+      fury:say('Deal 50% more damage and launch rivals farther.','Tee 50 % enemmän vahinkoa ja lennätä vastustajia kauemmas.')
+    };
+    return '<div class="guide drops"><h3>'+svg('special')+say('Power-ups','Tehosteet')+'</h3><p>'+
+      say('Grab a drop every 15–30 seconds in battles and Lava Versus. Each replaces your current item. Hearts heal you for free, and a Super stays until used or KO’d.',
+        'Otteluissa ja Laava-kisassa ilmestyy tehoste 15–30 sekunnin välein. Uusi korvaa edellisen. Sydän vain parantaa, ja Super säilyy käyttöön tai putoamiseen asti.')+
+      '</p><div class="itemList">'+Object.entries(info).map(([kind,description])=>{
+        const time=Arena.items[kind]/60;
+        return '<div><canvas width="63" height="63" data-item="'+kind+'"></canvas><div><strong style="color:'+PowerArt.color(kind)+'">'+
+          say(...View.items[kind])+(time?' · '+time+' s':'')+'</strong><br>'+description+'</div></div>';
+      }).join('')+'</div></div>';
+  }
   function help(){
     const tag=say('How to play','Peliohjeet');
     return layer(head(tag)+'<div class="help"><div class="guide"><h3>'+svg('quick')+say('Knock them out','Pudota vastustajasi')+'</h3>'+
@@ -265,7 +290,11 @@
       ].map((v,i)=>i%5===0?'<b>'+v+'</b>':'<span>'+v+'</span>').join('')+'</div>'+
       '<p>'+say('<strong>Gamepad</strong> · Press a button to connect. The first pad controls P1 by default. Change <strong>First pad</strong> in the multiplayer lobby to assign it to another player. Use the stick or D-pad to move, A or Y to jump, X to attack, B for special and a shoulder button to dodge. Esc or Start pauses.','<strong>Ohjain</strong> · Yhdistä painamalla painiketta. Ensimmäinen ohjain ohjaa oletuksena pelaajaa 1. Vaihda pelaajaa moninpelin aulassa kohdasta <strong>Ohjain 1</strong>. Liiku tatilla tai ristiohjaimella. A tai Y hyppää, X lyö ja B tekee erikoisliikkeen. Väistä olkapainikkeella. Esc tai Start keskeyttää.')+'</p>'+
       (showTouch()?'<p>'+say('Touch controls P1. Choose P2 under First pad for a friend on a controller.','Kosketus ohjaa pelaajaa 1. Valitse kaverin ohjaimelle P2 kohdasta Ohjain 1.')+'</p>':'')+
-      '</div><div class="helpGrid">'+
+      '</div>'+itemGuide()+'<div class="helpGrid">'+
+      '<div class="guide" style="border-color:#9afb4f"><h3 style="color:#9afb4f">Roni</h3><p>'+say('Hit with the tip of your yo-yo for extra damage. Special reels in a rival. ↓ + Special spins the yo-yo to reflect shots.',
+        'Osu jojon kärjellä kovempaa. Erikoisliike vetää vastustajan luoksesi. ↓ + erikois pyörittää jojoa ja heijastaa ammukset.')+'</p><p><strong>↑ + '+say('Special','Erikois')+'</strong> '+say('slingshots you skyward.','linkoaa sinut taivaalle.')+'</p></div>'+
+      '<div class="guide" style="border-color:#80a8ff"><h3 style="color:#80a8ff">Toni</h3><p>'+say('Bash with the guitar. ↓ + Attack slides under shots. Special blasts a power chord. ↓ + Special slams both sides.',
+        'Lyö kitaralla. ↓ + isku liukuu luotien alta. Erikoisliike ampuu soinnun. ↓ + erikois iskee molemmille puolille.')+'</p><p><strong>↑ + '+say('Special','Erikois')+'</strong> '+say('launches a guitar uppercut.','nostaa sinut kitarakoukulla.')+'</p></div>'+
       '<div class="guide"><h3>K. Artio</h3><p>'+say('Swing the scythe to reflect bullets. Special spins. Attack with ↑ for a launcher or ↓ for a slam.','Heijasta luodit viikatteella. Erikoisliike pyöräyttää. Iske ylös tai alas suuntanapilla.')+'</p><p><strong>↑ + '+say('Special','Erikois')+'</strong> '+say('hooks the ledge from below.','tarttuu reunaan alhaalta.')+'</p></div>'+
       '<div class="guide" style="border-color:var(--ice)"><h3 style="color:var(--ice)">Agentti Jotain</h3><p>'+say('Fire two shots per burst. Special punches and kicks. ↑ + Attack uppercuts. ↓ + Special smoke dashes.','Ammu kaksi luotia. Erikoisliike lyö ja potkaisee. ↑ + isku lyö ylös. ↓ + erikois tekee savusyöksyn.')+'</p><p><strong>↑ + '+say('Special','Erikois')+'</strong> '+say('fires down to boost you up.','ampuu alas ja nostaa sinua.')+'</p></div>'+
       '<div class="guide" style="border-color:#4afad7"><h3 style="color:#4afad7">Kipinä</h3><p>'+say('Kick on skates. ↑ + Attack flips upward. ↓ + Attack dives and rebounds on a hit. Special dashes under bullets. ↓ + Special clears shots with a pulse.',
@@ -368,6 +397,9 @@
     }else{
       ui.innerHTML=({title,local:choose,picker,arenas,help,settings,install,pause,end,online:online.render})[phase]();
       if(phase==='online')online.decorate();
+      if(phase==='help')for(const icon of ui.querySelectorAll('[data-item]')){
+        PowerArt.icon(icon.getContext('2d'),icon.dataset.item,31.5,31.5,63);
+      }
       const worn=online.equipped();
       if(worn){
         const previews=phase==='picker'&&slot===0||phase==='local'&&solo()?'.candidate canvas':
@@ -425,6 +457,7 @@
       game=null;outro=intro=0;t=0;View.reset();
     }
     active=name==='match';phase=name;focused=null;
+    $('#stage').classList.toggle('cinematic',active&&!!game?.cinema);
     const n=game?humanCount(game.players):1;
     Controls.activate(active,showTouch(),n,padStart(n),newMatch);
     SFX.mode(name==='match'?'match':name==='end'?'end':game?'pause':'menu');
@@ -478,7 +511,7 @@
   function cycle(value,list){return list[(list.indexOf(value)+1)%list.length]}
   function selectFighter(p,kind){
     p.kind=kind;
-    SFX.play(({artio:'slash',agent:'reload',kipina:'kipinaSelect',karhu:'karhuSelect'})[kind],0,.78);
+    SFX.play(({artio:'slash',agent:'reload',kipina:'kipinaSelect',karhu:'karhuSelect',roni:'roniSelect',toni:'toniSelect'})[kind],0,.78);
     if(solo())prefs.soloKind=kind;
   }
   function action(cmd){
@@ -547,7 +580,7 @@
         if(lobby.mode===1&&ps.length===2){add(true);add(true)}
         break;
       case 'stocks':lobby.stocks=cycle(lobby.stocks,[1,2,3,4,5]);break;
-      case 'time':lobby.seconds=cycle(lobby.seconds,[30,60,120,180,300]);break;
+      case 'time':lobby.seconds=cycle(lobby.seconds,[30,60,120]);break;
       case 'difficulty':lobby.difficulty=(lobby.difficulty+1)%3;break;
       case 'add':add(false);break;
       case 'addcpu':add(true);break;
@@ -620,7 +653,9 @@
     }
     const previous=game.time;
     const inputs=Controls.read(game.players);
+    const cinema=game.cinema;
     game.step(inputs);
+    if(game.cinema!==cinema)$('#stage').classList.toggle('cinematic',!!game.cinema);
     if(game.solo)game.run.track(game,inputs[0]);
     View.tick(game);
     if(game.lavaMode){

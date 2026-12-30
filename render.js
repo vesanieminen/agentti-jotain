@@ -6,7 +6,13 @@
   const {min,max,abs,round,cos,sin,PI,random,hypot}=Math;
   const clamp=(n,a,b)=>min(b,max(a,n)), mix=(a,b,t)=>a+(b-a)*t;
   const colors=['#ff8214','#21c2ff','#54f6a4','#ff64b5','#ffe063','#b49aff'];
-  const names={artio:'K. ARTIO',agent:'AGENTTI JOTAIN',kipina:'KIPINÄ',karhu:'KARHU'};
+  const names={artio:'K. ARTIO',agent:'AGENTTI JOTAIN',kipina:'KIPINÄ',karhu:'KARHU',roni:'RONI',toni:'TONI'};
+  const items={
+    super:['Super','Super'],hammer:['Hammer','Vasara'],boots:['Jet boots','Rakettisaappaat'],
+    rocket:['Rockets','Raketit'],shield:['Shield','Kilpi'],storm:['Storm','Myrsky'],
+    heart:['Heart','Sydän'],magnet:['Magnet','Magneetti'],frost:['Frost','Huurre'],fury:['Fury','Raivo']
+  };
+  let notice=null;
   const white='#fff8e4',dark='#0a0a23';
   const metres=h=>Math.floor(h/40);
   const raceColours={pasila:'#ffae46',linna:'#ffd77b',maki:'#ff83bc',satama:'#78f7ff'};
@@ -34,7 +40,7 @@
     cam=null;
   }
   function reset(){
-    highMark=0;boost=[];
+    highMark=0;boost=[];notice=null;
     particles=[]; ghosts=[]; bursts=[]; pulses=[]; cam=null; shake=zoom=flare=frame=0;
   }
   const rect=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(round(x),round(y),round(w),round(h))};
@@ -265,6 +271,14 @@
     }
     c.globalAlpha=1;
   }
+  function rocket(s,t){
+    c.save();c.translate(round(s.x),round(s.y));c.rotate(Math.atan2(s.vy,s.vx));
+    rect(-32-t%7,-3,26,6,'#ff7919');rect(-19,-5,13,10,'#ffc429');
+    rect(-17,-2,11,4,white);rect(-10,-8,6,16,'#eb3857');
+    rect(-7,-6,16,12,dark);rect(-7,-4,16,8,s.reflected?'#48deff':'#fe4058');
+    rect(-4,-4,8,3,white);rect(6,-3,7,6,'#ffcf6f');
+    c.restore();
+  }
   function projectile(x,y,dir,blue){
     c.save();c.translate(round(x),round(y));c.scale(dir,1);
     glow(-7,0,22,.55);
@@ -318,11 +332,15 @@
   // Alternate the title bouts during idle play. Dissolve the fighters in
   // small squares at the handoff so the stage never flashes or cuts away.
   function attract(t){
-    const phase=t%620,second=phase>=310;
+    const phase=t%930,second=phase>=310;
     const beat=phase%310;
     const fade=t<15?1:min(1,beat/15,(310-beat)/15);
     c.save();c.globalAlpha=fade;
-    if(second)iceDemo(beat);
+    if(phase>=620){
+      const reel=Math.floor((beat-18)/5),chord=Math.floor((beat-100)/5);
+      fighter({x:-126,y:0,dir:1,kind:'roni',action:reel>=0&&reel<33?'reel':'idle',ground:true,frame:max(0,reel)},beat*.6);
+      fighter({x:128,y:0,dir:-1,kind:'toni',action:chord>=0&&chord<35?'chord':'idle',ground:true,frame:max(0,chord)},beat*.6);
+    }else if(second)iceDemo(beat);
     else parryDemo(beat);
     c.restore();
     if(fade<1)for(let i=0;i<60;i++){
@@ -388,6 +406,32 @@
     const {x,y,type,id,power=0,dir}=e,p=game.players[id],color=colors[id];
     let sound=type;
     switch(type){
+      case 'itemDrop':
+      case 'collect': {
+        const hue=PowerArt.color(e.kind),taken=type==='collect';
+        scatter(x,y-42,taken?32:17,[hue,hue,white],taken?7:4,.13,0,26);
+        bursts.push({x,y:y-34,left:12,color:hue,ring:true});
+        if(e.kind==='super')sound=taken?'charged':'superDrop';
+        notice={kind:e.kind,p,until:game.clock+(taken?142:88)};
+        break;
+      }
+      case 'superFire':
+        SFX.play(({artio:'spin',agent:'shoot',kipina:'bolt',karhu:'counter',roni:'trick',toni:'chord'})[p.kind]);
+        break;
+      case 'block':
+        scatter(x,y-44,19,frost,7,.13,0,18);
+        bursts.push({x,y:y-44,left:12,color:'#95fff6',ring:true});break;
+      case 'thunder':
+        bursts.push({x,y:y-51,tx:e.toX,ty:e.toY,left:14,arc:true});
+        scatter(e.toX,e.toY,22,voltage,6,.12);break;
+      case 'hammerDown':
+        scatter(x+dir*94,y-10,32,['#ff82a4','#ffcb28',white],7,.32,dir*2,22);
+        bursts.push({x:x+dir*89,y:y-12,left:12,color:'#ffb534',ring:true});
+        shake=3;break;
+      case 'zip':case 'walk':case 'trick':
+        scatter(x,y-6,13,['#adff50','#4df38f',white],4,.13,-dir*2);break;
+      case 'slide':case 'stage':case 'amp':
+        scatter(x,y-7,18,['#4782ff','#98cfff',white],6,.12,-dir*2);break;
       case 'ko': {
         const b=game.stage.bounds;
         const posX=clamp(x,b.left+110,b.right-110),posY=clamp(y,b.top+138,b.bottom-125);
@@ -438,7 +482,7 @@
       case 'boost':scatter(x,y,22,embers,6);break;
       case 'jump':
         if(e.double){sound='double';bursts.push({x,y,left:12,color:'#92dfff',ring:true});}
-        else if(p.kind==='kipina'||p.kind==='karhu')sound=p.kind+'Jump';
+        else if(p.kind!=='agent'&&p.kind!=='artio')sound=p.kind+'Jump';
         scatter(x,y,10,p.kind==='kipina'?voltage:p.kind==='karhu'?frost:water,e.double?3:4,.13,0,12);break;
       case 'land':scatter(x,y,8+power*8,water,3+power*2,.24,0,11);break;
       case 'respawn':scatter(x,y-38,28,[color,white],5,.03,0,25);break;
@@ -465,7 +509,7 @@
     pulses=pulses.map(a=>max(0,a-1));
     if(tail)return;
     for(const e of game.events) event(e,game);
-    if(game.freeze)return;
+    if(game.freeze||game.cinema)return;
     if(game.lavaMode){
       const mark=Math.floor(max(...game.players.filter(p=>!p.cpu).map(p=>p.bestHeight),0)/400);
       if(game.run?.beatenAt===game.tick){
@@ -476,6 +520,7 @@
     }
     for(const p of game.players){
       if(p.respawn||!p.stocks)continue;
+      if(p.chill&&frame%3===0)scatter(p.x,p.y-22,2,frost,2,.08,0,21);
       if(game.regalia&&p.id===0&&!p.cpu)Regalia.trail(particles,game.regalia,p,frame);
       if(boost[p.id]>0){
         boost[p.id]--;
@@ -516,7 +561,16 @@
     }
     c.globalAlpha=1;
     for(const b of bursts){
-      if(b.ko){
+      if(b.arc){
+        c.save();c.globalAlpha=min(1,b.left/6);
+        const n=Math.ceil(hypot(b.x-b.tx,b.y-b.ty)/5);
+        for(let i=0;i<=n;i++){
+          const a=i/max(1,n),x=mix(b.x,b.tx,a);
+          const y=mix(b.y,b.ty,a)+sin(PI*a)*sin(i*.44+b.left*.3)*14;
+          rect(x-6,y-6,12,12,'#7761ff');rect(x-3,y-3,7,7,'#fff6aa');
+        }
+        c.restore();
+      }else if(b.ko){
         c.save();c.translate(b.x,b.y);c.rotate(b.angle);
         const k=b.left/32;
         c.globalAlpha=min(1,k*2);
@@ -633,6 +687,7 @@
     const live=game.players.filter(p=>p.stocks&&!p.respawn);
     for(let i=live.length-1;i>=0;i--)if(live[i].cpu)fighter(live[i],game.tick);
     for(let i=live.length-1;i>=0;i--)if(!live[i].cpu)fighter(live[i],game.tick);
+    for(const p of live)PowerArt.wear(c,p,game.clock,still);
     const all=game.lavaMode||game.players.length>2||intro>0||game.players[0].kind===game.players[1]?.kind;
     const scale=tagScale(u),limit=W/(2*u)-30*scale;
     // In a solo climb the crown doubles as the player marker. In a party
@@ -748,8 +803,18 @@
       if(flip){c.translate(240,0);c.scale(-1,1)}
       path([0,24,16,0,48,0,56,8,232,8,240,16,240,26,220,60,8,60,0,52],accent);
       path([3,25,18,3,46,3,54,11,230,11,237,17,237,25,218,57,9,57,3,51],dark);
-      c.save();c.translate(-4,-7);c.scale(2.15,2.15);Fighters.portrait(c,p.kind,1,t,p.variant);c.restore();
+      if(!p.power||!p.stocks){
+        c.save();c.translate(-4,-7);c.scale(2.15,2.15);Fighters.portrait(c,p.kind,1,t,p.variant);c.restore();
+      }
       c.restore();
+      if(p.power&&p.stocks){
+        const {kind,duration,left,charges}=p.power,mid=flip?209:31;
+        const hue=PowerArt.color(kind);
+        PowerArt.icon(c,kind,mid,29,42,game.clock);
+        rect(mid-20,51,40,4,'#323258');
+        rect(mid-20,51,40*(duration?left/duration:1),4,hue);
+        if(kind==='shield')for(let j=0;j<charges;j++)rect(mid-12+j*10,44,6,5,white);
+      }
       const multi=n>2||game.lavaMode;
       const name=multi?p.label+(teamMode?' / '+(p.team===0?'A':'B'):''):names[p.kind];
       text(name,flip?177:62,26,multi?23:20,white,'Torque',flip?'right':'left',multi?62:73);
@@ -789,6 +854,27 @@
       text(lang==='fi'?'LAAVA':'LAVA',1,15,21,'#ffdb68','Road');
     }else text(time,0,15,22,timer<=15?'#ff625e':white,'Road');
     c.restore();
+    const ready=roster.find(p=>p.stocks&&p.power?.kind==='super'&&!p.cpu);
+    if(!game.done&&(ready||notice&&notice.until>game.clock)){
+      const {p,kind}=ready?{p:ready,kind:'super'}:notice;
+      const fi=lang==='fi',col=PowerArt.color(kind);
+      const hint=ready?(fi?'PAINA ERIKOIS':'PRESS SPECIAL'):
+        p&&kind==='hammer'?(fi?'PIDÄ ISKU':'HOLD ATTACK'):
+        p&&kind==='heart'?(fi?'PARANNUS':'HEAL'):
+        p&&Arena.items[kind]?Arena.items[kind]/60+' s':'';
+      const label=(p?p.label+'  ·  ':'')+items[kind][+fi].toUpperCase()+(hint?'  ·  '+hint:'');
+      const s=portrait?tu*1.14:u*1.12;
+      const y=max(timerY*(lowTimer?0:1)+(lowTimer?0:34*tu),top?layout.bottom+3*u:0);
+      c.save();c.translate(round(W/2),round(y));c.scale(s,s);
+      if(!ready)c.globalAlpha=min(1,(notice.until-game.clock)/14);
+      c.font='18px Torque';
+      const d=min(147,c.measureText(label).width/2+23);
+      path([-d-5,24,-d,0,d+5,0,d,24],dark);
+      rect(-d-4,23,2*d+4,2,col);
+      PowerArt.icon(c,kind,12-d,12,22);
+      text(label,12,13,18,col,'Torque','center',2*d-36);
+      c.restore();
+    }
   }
   function shout(s,y,u,colour=white){
     c.save();c.translate(W*.5,y);c.scale(u,u);
@@ -799,6 +885,11 @@
   }
   function draw(game,opts){
     const {touch=false,still=false,teamMode=false,shakeOn=true,intro=0,ended=0,lang='en',t}=opts;
+    // Only the opening and closing shutters expose the arena.
+    if(game?.cinema&&game.cinema.frame>=7&&game.cinema.frame<=117){
+      PowerArt.cinema(c,game,W,H,lang,still,safe);
+      return;
+    }
     const title=!game;
     const layout=game&&hudLayout(game.solo?2:game.players.length,touch,game.run?.rival);
     const stage=game?.stage||opts.stage;
@@ -824,13 +915,18 @@
     if(opts.previewLava)Lava.draw(c,(H*.88-dy)/u,-dx/u,(W-dx)/u,(H-dy)/u,t,still,.5);
     if(title)attract(still?0:t);
     else{
+      if(game.drop)PowerArt.drop(c,game.drop,game.clock,still);
       if(!still)for(const a of ghosts){
         c.globalAlpha=.28*a.left/9;fighter(a.p,a.tick,true);
       }
       c.globalAlpha=1;
       const ceiling=(layout.top?layout.bottom+4*dpr:safe.top+H*.09);
       drawFighters(game,u,teamMode,intro,still,(ceiling-dy)/u);
-      for(const s of game.shots)if(s.ice)iceShard(s,still?0:t);else projectile(s.x,s.y,s.dir,s.reflected);
+      for(const s of game.shots){
+        if(s.rocket)rocket(s,still?0:t);
+        else if(s.ice)iceShard(s,still?0:t);
+        else projectile(s.x,s.y,s.dir,s.reflected);
+      }
       effects(still);
     }
     c.restore();
@@ -862,6 +958,7 @@
         shout(lang==='fi'?'LAAVA NOUSEE!':'LAVA RISING!',bannerY,min(W/865,H/760)*.78,'#ffb634');
         c.restore();
       }
+      if(game.cinema)PowerArt.cinema(c,game,W,H,lang,still,safe);
     }
   }
   function model(canvas,kind,dir,t,win=false){
@@ -879,5 +976,5 @@
       Regalia.crown(ctx,{stage,place:+place},0,y,t);
     }
   }
-  window.View={load,draw,tick,reset,resize,model,names,colors,metres};
+  window.View={load,draw,tick,reset,resize,model,names,colors,metres,items};
 })();

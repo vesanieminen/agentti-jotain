@@ -1067,7 +1067,7 @@ h1{font-size:clamp(31px,6.6cqh,76px);letter-spacing:.01em;text-shadow:.05em .07e
 .layoutTop h2{font-size:1.55em;letter-spacing:.015em}
 .layoutMode,.layoutTurn{color:#8edfff;text-transform:uppercase;line-height:1.12}
 .layoutTurn{gap:.4em;display:inline-flex}
-.layoutTurn:before{content:"";position:absolute;inset:-1.6em -1em -.5em -.5em}
+.layoutTurn:before{content:"";position:absolute;inset:-1.6em -1em 0 -.5em}
 .layoutTurn svg{height:1.05em;width:1.05em}
 .layoutDock button:not(.layoutTurn){height:var(--tool);background:#17274d;border:1px solid #5475ac;min-width:var(--tool);padding:0 .5em;gap:.38em}
 .layoutDock .layoutIcon svg{width:1.12em;height:1.12em}
@@ -1075,7 +1075,8 @@ h1{font-size:clamp(31px,6.6cqh,76px);letter-spacing:.01em;text-shadow:.05em .07e
 .layoutDock button.layoutDone{color:#131125;background:linear-gradient(100deg,#ffbf31,#ff7c15);border-color:#ffac52;font-size:1.2em;clip-path:var(--edge)}
 .layoutDock button.confirmReset{color:#131125;background:#ffb64f}
 .layoutSize{background:#111c3f;padding:.43em;gap:.35em}
-.layoutDock .layoutPick{font-size:1.04em;width:8.2em;justify-content:space-between}
+.layoutSize button.layoutPick{font-size:1.04em;width:8.2em;justify-content:space-between;padding:0 .4em;gap:.2em}
+.layoutTop h2:lang(fi){font-size:1.28em}
 .layoutPick svg:first-child{color:#7bdcff}
 .layoutPick svg:last-child{width:.76em;height:.76em}
 .layoutSize input{min-width:0;width:0;flex:1;margin:0 .23em;appearance:none;background:linear-gradient(#738ebc,#738ebc) center/100% 4px no-repeat;height:var(--tool);touch-action:none;cursor:pointer}
@@ -1086,7 +1087,8 @@ h1{font-size:clamp(31px,6.6cqh,76px);letter-spacing:.01em;text-shadow:.05em .07e
 .layoutFoot b{font:1.12em Torque;color:#71ffb4;white-space:nowrap;text-transform:uppercase}
 .layoutFoot b.warning{color:#ffcb6b}
 @container arena (max-height:520px) and (orientation:landscape){
-  .layoutDock{width:min(410px,64cqw);padding:.54em .7em;gap:.37em}
+  .layoutDock{font-size:clamp(13px,min(3.55cqmin,2.5cqw),18px);padding:.54em .7em;gap:.37em;
+    width:min(max(410px,25em),max(345px,64cqw),100% - var(--safe-l) - var(--safe-r) - 20px)}
   .inputTools:has(.touchLaunch) .smallBtn{min-height:34px}
 }
 @container arena (max-height:330px) and (orientation:landscape){
@@ -1099,5 +1101,5 @@ h1{font-size:clamp(31px,6.6cqh,76px);letter-spacing:.01em;text-shadow:.05em .07e
   .layoutDock{--tool:32px;gap:.4em;font-size:12px;padding:.56em .7em}
   .layoutSize{padding:.31em}
   .layoutFoot{font-size:10px}
-  .layoutDock .layoutPick{width:7.55em}
+  .layoutSize button.layoutPick{width:8em}
 }

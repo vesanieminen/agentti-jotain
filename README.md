@@ -84,6 +84,10 @@ Changes save immediately for that controller in this browser and follow it when 
 
 Turn your phone sideways for landscape play. If the screen stays upright, tap **Landscape** on the title or pause screen and hold the phone with its top edge on your left. You can turn the phone during a match. The touch stick and buttons always control P1. Choose **P2** under **Gamepads** to share a phone with a friend on a controller.
 
+**Customize touch controls.** Tap **Touch** on the title or pause screen, or open **Settings → Touch layout → Edit**. Drag the joystick, any action button or Pause to move it. Tap a control and use the slider or **− / +** to resize it. Tap the control name to cycle through the controls.
+
+Portrait and landscape save separately in this browser. Rotate your phone or tap the orientation under **Touch layout** on a portrait-locked phone to edit the other layout. **Undo** reverses the last change in the current orientation. Tap **Reset layout** twice to restore just that orientation. **Session only** means the browser blocked saving.
+
 Open [VÄISTÄ!](https://vesanieminen.github.io/agentti-jotain/) in your browser to install it.
 
 - On Android, tap the download icon and choose **Install** or follow the browser instructions.

@@ -92,7 +92,7 @@
   let zones;
   function resize(){zones=null}
   function fadeNear(players,dx,dy,scale){
-    if(touch.hidden)return;
+    if(touch.hidden||!gameActive)return;
     if(!zones)zones=[stick,...touch.querySelectorAll('.touchKey')].map(el=>{
       const parent=el.offsetParent, r=el.offsetWidth/2;
       return {el,r,x:parent.offsetLeft+el.offsetLeft+r,y:parent.offsetTop+el.offsetTop+r};

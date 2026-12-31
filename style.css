@@ -1031,3 +1031,73 @@ h1{font-size:clamp(31px,6.6cqh,76px);letter-spacing:.01em;text-shadow:.05em .07e
   .keyBoard .keyNav .keyCap:not([data-key^=Arrow]){font-size:clamp(5px,1.52cqw,8px)}
   .keyBoard .keyCap.inert{font-size:clamp(5px,1.72cqw,9px)}
 }
+
+/* The touch editor and the fight use identical, independently sized targets.
+   Untouched controls retain their responsive CSS defaults. */
+#touchBounds{position:absolute;inset:max(4px,var(--safe-t)) max(4px,var(--safe-r)) max(4px,var(--safe-b)) max(4px,var(--safe-l));visibility:hidden}
+#stick.touchPlaced,#buttons .touchKey.touchPlaced,#ui .pauseBtn.mobile.touchPlaced{
+  left:var(--tx);top:var(--ty);right:auto;bottom:auto;width:var(--td);height:var(--td);min-width:0;min-height:0}
+#buttons .touchKey.touchPlaced{--b:var(--td)}
+#ui .pauseBtn.mobile.touchPlaced{font-size:calc(var(--td)*.4)}
+.touchLaunch svg{color:#7dffc7}
+.inputTools:has(.touchLaunch) .keyLaunch,.inputTools:has(.touchLaunch) .padLaunch{min-width:clamp(36px,3.8cqw,64px);padding:0 .45em}
+.inputTools:has(.touchLaunch) :is(.keyLaunch,.padLaunch) span{display:none}
+#ui>.inputTools .touchLaunch{color:#afffdc}
+#stage.touchEditing #ui .layoutGrid{position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(#72bcff14 1px,transparent 1px),linear-gradient(90deg,#72bcff14 1px,transparent 1px),#070d26a6;
+  background-size:clamp(20px,4cqmin,44px) clamp(20px,4cqmin,44px)}
+.touchEditing :is(#stick,.touchKey,.pauseBtn){touch-action:none;cursor:grab;user-select:none;transition:none}
+.touchEditing #ui .pauseBtn{opacity:1;transform:none}
+.touchEditing .touchKey{background:color-mix(in srgb,var(--key) 80%,#091434)}
+.touchEditing #stick{background:#121f45bf}
+.touchEditing #stick b{background:#93b5e3}
+.touchEditing #touch .touchSelected,.touchEditing #ui .touchSelected{z-index:2;outline:2px solid white;outline-offset:3px;box-shadow:0 0 0 6px #0a1039c9,0 0 20px #5feaff99}
+.touchDragging :is(#stick,.touchKey,.pauseBtn){cursor:grabbing}
+.layoutDock{
+  --tool:clamp(35px,9.6cqmin,47px);
+  position:absolute;z-index:4;width:min(456px,100% - var(--safe-l) - var(--safe-r) - 20px);
+  display:grid;gap:.5em;clip-path:var(--edge);background:#09102df5;
+  border:1px solid #485d91;border-top:3px solid var(--orange);padding:.7em .86em .6em;
+  font:clamp(13px,3.55cqmin,18px) Torque;box-shadow:0 3px 4px #0a0c20;
+  transition:opacity .13s;touch-action:none;
+}
+.touchDragging .layoutDock{opacity:.17}
+.layoutTop,.layoutSize,.layoutFoot{display:flex;align-items:center;gap:.45em}
+.layoutTop>div{flex:1}
+.layoutTop h2{font-size:1.55em;letter-spacing:.015em}
+.layoutMode,.layoutTurn{color:#8edfff;text-transform:uppercase;line-height:1.12}
+.layoutTurn{gap:.4em;display:inline-flex}
+.layoutTurn:before{content:"";position:absolute;inset:-1.6em -1em -.5em -.5em}
+.layoutTurn svg{height:1.05em;width:1.05em}
+.layoutDock button:not(.layoutTurn){height:var(--tool);background:#17274d;border:1px solid #5475ac;min-width:var(--tool);padding:0 .5em;gap:.38em}
+.layoutDock .layoutIcon svg{width:1.12em;height:1.12em}
+.layoutDock button:disabled{opacity:.38;cursor:default}
+.layoutDock button.layoutDone{color:#131125;background:linear-gradient(100deg,#ffbf31,#ff7c15);border-color:#ffac52;font-size:1.2em;clip-path:var(--edge)}
+.layoutDock button.confirmReset{color:#131125;background:#ffb64f}
+.layoutSize{background:#111c3f;padding:.43em;gap:.35em}
+.layoutDock .layoutPick{font-size:1.04em;width:8.2em;justify-content:space-between}
+.layoutPick svg:first-child{color:#7bdcff}
+.layoutPick svg:last-child{width:.76em;height:.76em}
+.layoutSize input{min-width:0;width:0;flex:1;margin:0 .23em;appearance:none;background:linear-gradient(#738ebc,#738ebc) center/100% 4px no-repeat;height:var(--tool);touch-action:none;cursor:pointer}
+.layoutSize input::-webkit-slider-thumb{-webkit-appearance:none;background:var(--orange);border:2px solid #ffcf65;width:1.28em;height:1.65em;box-shadow:0 2px #090e23}
+.layoutSize input::-moz-range-thumb{box-sizing:border-box;border-radius:0;background:var(--orange);border:2px solid #ffcf65;width:1.28em;height:1.65em;box-shadow:0 2px #090e23}
+.layoutSize output{text-align:right;min-width:2.55em;color:#ffe192;font-size:1.1em}
+.layoutFoot{justify-content:space-between;color:#c2d5fa;font:clamp(11px,2.9cqmin,14px)/1.15 Body}
+.layoutFoot b{font:1.12em Torque;color:#71ffb4;white-space:nowrap;text-transform:uppercase}
+.layoutFoot b.warning{color:#ffcb6b}
+@container arena (max-height:520px) and (orientation:landscape){
+  .layoutDock{width:min(410px,64cqw);padding:.54em .7em;gap:.37em}
+  .inputTools:has(.touchLaunch) .smallBtn{min-height:34px}
+}
+@container arena (max-height:330px) and (orientation:landscape){
+  .layoutDock{--tool:30px;font-size:12px;padding:.4em .6em}
+  .layoutTop h2{font-size:1.35em}
+  .layoutSize{padding:.32em}
+  .layoutFoot{font-size:10px}
+}
+@container arena (max-width:380px){
+  .layoutDock{--tool:32px;gap:.4em;font-size:12px;padding:.56em .7em}
+  .layoutSize{padding:.31em}
+  .layoutFoot{font-size:10px}
+  .layoutDock .layoutPick{width:7.55em}
+}

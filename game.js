@@ -13,7 +13,7 @@
   try{Object.assign(prefs,JSON.parse(localStorage.getItem('vaista.config.v1')||'{}'))}catch{}
   // An old couch setup must not redirect a new session's first controller to P2.
   delete prefs.pad;
-  let padFrom='title',keyFrom='title';
+  let padFrom='title',keyFrom='title',touchFrom='title';
   const roster=Object.keys(View.names);
   let slot=0;
   if(prefs.lavaSolo)setups.lava.players=[{kind:roster.includes(prefs.soloKind)?prefs.soloKind:'artio',cpu:false}];
@@ -33,6 +33,10 @@
     document.documentElement.lang=prefs.lang;
   };
   const path={
+    touch:'M8 3h2V1h3v2h2v8h2V9h2v2h2v2h2v6h-2v3h-2v2H9v-2H7v-2H5v-2H3v-2H1v-3h2v-2h3v2h2zM2 4h3V2H2zM0 6h3v3H0zm17-4h3v2h-3zm2 4h3v3h-3z',
+    stick:'M9 1h6v2h2v2h2v6h-2v2h-3v4h5v2h3v4H2v-4h3v-2h5v-4H7v-2H5V5h2V3h2z',
+    undo:'M10 2L0 11l10 9v-6h5v1h2v2h1v5h5v-6h-1v-3h-2v-2h-2V9h-3V8h-5z',
+    minus:'M2 10h20v4H2z',
     keyboard:'M2 4h20v2h2v12h-2v2H2v-2H0V6h2zM3 7v2h2V7zm4 0v2h2V7zm4 0v2h2V7zm4 0v2h2V7zm4 0v2h2V7zM3 11v2h2v-2zm4 0v2h2v-2zm4 0v2h2v-2zm4 0v2h2v-2zm4 0v2h2v-2zM6 15v2h12v-2z',
     pad:'M4 4h16v2h2v4h1v5h1v5h-5v-2h-2v-2H7v2H5v2H0v-5h1v-5h1V6h2zM6 7h2v2h2v2H8v2H6v-2H4V9h2zM14 10h2v2h-2zM17 7h2v2h-2z',
     crown:'M1 4h3v3h3v3h2V7h1V4h1V2h2v2h1v3h1v3h2V7h3V4h3v6h-1v5h-1v2H3v-2H2v-5H1zm2 15h18v3H3z',
@@ -78,7 +82,8 @@
   const pick=(action,value,label='')=>'<button class="pick" data-do="'+action+'">'+(label?'<span>'+label+'</span>':'')+value+svg('next')+'</button>';
   const padButton=()=>button('pads',say('Gamepads','Ohjaimet'),'smallBtn padLaunch','pad');
   const keyButton=()=>button('keys',say('Keyboard','Näppäimistö'),'smallBtn keyLaunch','keyboard');
-  const inputTools=()=>'<div class="inputTools">'+keyButton()+padButton()+'</div>';
+  const inputTools=()=>'<div class="inputTools">'+((isTouch||showTouch())?
+    button('touchLayout',say('Touch','Kosketus'),'smallBtn touchLaunch','touch'):'')+keyButton()+padButton()+'</div>';
   const head=(label,help=false)=>'<div class="head">'+button('back',say('Back','Takaisin'),'smallBtn','back')+'<h1>'+label+'</h1>'+(help?'<div class="headTools">'+
     sq('keys',say('Keyboard','Näppäimistö'),'keyboard')+padButton()+sq('help',say('Controls','Ohjaus'))+'</div>':'<div class="spacer"></div>')+'</div>';
   const layer=content=>'<section class="screen">'+content+'</section>';
@@ -151,6 +156,7 @@
     svg('pad')+say('Gamepad unavailable here. Open game in a new tab ↗','Ohjain ei ole käytössä täällä. Avaa peli uuteen välilehteen ↗')+'</a>';
   const setup=GamepadSetup({ui,say,button,svg,layer,padAccess,back,menu,focusUI});
   const keyboard=KeyboardSetup({ui,say,button,svg,layer,focusUI});
+  const layout=TouchEditor({ui,say,button,svg});
   function padGuide(){
     return '<div class="padGuide">'+svg('pad')+'<b>'+svg('prev')+svg('next')+'</b><span>'+say('Fighter','Hahmo')+
       '</span><b>A</b><span>'+say('Roster','Hahmot')+'</span><b>↑ ↓</b><span>'+say('Menu','Valikko')+'</span><b>START</b><span>'+
@@ -312,7 +318,7 @@
       '<p>'+say('<strong>Remap</strong> changes match controls for one pad. Select a binding and press the new button. Changes save automatically in this browser. Menu controls stay the same.',
         '<strong>Muokkaa</strong> vaihtaa yhden ohjaimen pelipainikkeita. Valitse toiminto ja paina uutta painiketta. Muutokset tallentuvat selaimeen automaattisesti. Valikkojen ohjaus ei muutu.')+'</p>'+
       (Controls.unavailable()?padAccess():'')+
-      (showTouch()?'<p>'+say('Touch controls P1. Choose P2 under Gamepads for a friend on a controller.','Kosketus ohjaa pelaajaa 1. Valitse kaverin ohjaimelle P2 kohdasta Ohjaimet.')+'</p>':'')+
+      (showTouch()?'<p>'+say('Touch controls P1. Choose P2 under Gamepads for a friend on a controller. Open Touch to move and resize controls separately for portrait and landscape.','Kosketus ohjaa pelaajaa 1. Valitse kaverin ohjaimelle P2 kohdasta Ohjaimet. Kohdassa Kosketus voit siirtää ja muuttaa painikkeiden kokoa erikseen pysty- ja vaakatilassa.')+'</p>':'')+
       '</div>'+itemGuide()+'<div class="helpGrid">'+
       '<div class="guide" style="border-color:#9afb4f"><h3 style="color:#9afb4f">Roni</h3><p>'+say('Hit with the tip of your yo-yo for extra damage. Special reels in a rival. ↓ + Special spins the yo-yo to reflect shots.',
         'Osu jojon kärjellä kovempaa. Erikoisliike vetää vastustajan luoksesi. ↓ + erikois pyörittää jojoa ja heijastaa ammukset.')+'</p><p><strong>↑ + '+say('Special','Erikois')+'</strong> '+say('slingshots you skyward.','linkoaa sinut taivaalle.')+'</p></div>'+
@@ -350,6 +356,7 @@
       row(say('Screen shake','Ruudun tärinä'),'shake',prefs.shake?yes:no)+
       row(say('Reduced motion','Vähemmän liikettä'),'still',prefs.still?yes:no)+
       row(say('Touch controls','Kosketusohjaus'),'touch',prefs.touch==='auto'?'Auto':prefs.touch==='on'?yes:no)+
+      row(say('Touch layout','Kosketusasettelu'),'touchLayout',say('Edit','Muokkaa'))+
       row(say('Keyboard','Näppäimistö'),'keys',say('Set up','Määritä'))+
       row(say('Gamepads','Ohjaimet'),'pads',say('Set up','Määritä'))+
       row(say('Language','Kieli'),'language',prefs.lang==='fi'?'Suomi':'English')+
@@ -417,12 +424,15 @@
     ui.classList.toggle('lavaSetup',phase==='local'&&lobby.mode===3||phase==='online');
     ui.classList.toggle('padSetup',phase==='pads');
     ui.classList.toggle('keySetup',phase==='keys');
-    if(phase==='match'){
-      ui.innerHTML=button('pause',say('Pause','Tauko'),'pauseBtn smallBtn square'+(showTouch()?' mobile'+(game.players.length>2?' multi':''):''),'pause',true);
+    if(phase==='match'||phase==='layout'){
+      const edit=phase==='layout',mobile=edit||showTouch();
+      ui.innerHTML=(edit?layout.panel():'')+button(edit?'touchPause':'pause',say('Pause','Tauko'),
+        'pauseBtn smallBtn square'+(mobile?' mobile'+(game?.players.length>2?' multi':''):''),'pause',true);
       const actions=['jump','attack','special','dodge'];
-      if(!game.solo)actions.push('block');
+      if(edit||!game.solo)actions.push('block');
       $('#buttons').innerHTML=actions.map((name,i)=>
         '<div class="touchKey" data-action="'+name+'">'+svg(name)+say(name,['hyppy','isku','erikois','väistö','torju'][i])+'</div>').join('');
+      if(mobile)layout.mount(edit);
     }else{
       ui.innerHTML=({title,local:choose,picker,arenas,help,settings,install,pause,end,online:online.render,
         pads:()=>setup.render(game&&humanCount(game.players)),keys:keyboard.render})[phase]();
@@ -454,7 +464,7 @@
   }
   function menu(key){
     if(phase==='loading'||active)return;
-    const list=[...ui.querySelectorAll('button:not(.keyCap),input')];
+    const list=[...ui.querySelectorAll('button:not(.keyCap):not(:disabled),input')];
     const current=focused?.isConnected?focused:list.find(b=>b===document.activeElement);
     const main=list.find(b=>b.classList.contains('major')||b.classList.contains('padBind'))||list.find(b=>b.getAttribute('aria-pressed')==='true')||list.find(b=>b.tagName==='INPUT')||list[0];
     if(!main)return;
@@ -466,7 +476,9 @@
     }
     const el=current||main,right=key==='right',left=key==='left';
     if(el.type==='range'&&(right||left)){
-      el.value=Number(el.value)+(right?5:-5);el.dispatchEvent(new Event('input',{bubbles:true}));return;
+      el.value=Number(el.value)+(right?5:-5);el.dispatchEvent(new Event('input',{bubbles:true}));
+      if(phase==='layout')el.dispatchEvent(new Event('change'));
+      return;
     }
     const pos=a=>{
       const r=a.getBoundingClientRect(),cx=r.x+r.width/2,cy=r.y+r.height/2;
@@ -499,6 +511,7 @@
     focusUI(hit||el);SFX.play('move');
   }
   function setPhase(name,newMatch=false){
+    if(phase==='match'||phase==='layout')layout.leave();
     if(name==='title'){rival=null;weekly=false}
     if(name==='title'||name==='local'){
       if(game?.lavaMode)SFX.climb(false);
@@ -549,6 +562,7 @@
   }
   let installFrom;
   function back(){
+    if(phase==='layout'){SFX.play('back');if(!layout.back())setPhase(touchFrom);return}
     if(phase==='keys'){SFX.play('back');if(!keyboard.back())setPhase(keyFrom);return}
     if(phase==='pads'){SFX.play('back');if(!setup.back())setPhase(padFrom);return}
     if(phase==='online'){SFX.play('back');return online.back()}
@@ -661,11 +675,13 @@
   }
   function action(cmd){
     if(cmd==='back'||cmd==='pause'||cmd==='resume')return back();
+    if(phase==='layout')return layout.action(cmd);
     if(phase==='keys')return keyboard.action(cmd);
     if(phase==='pads')return setup.action(cmd);
     SFX.play(['quick','lava','fight','restart','local'].includes(cmd)?'confirm':'move');
     if(cmd==='pads'){padFrom=phase;return setPhase('pads')}
     if(cmd==='keys'){keyFrom=phase;return setPhase('keys')}
+    if(cmd==='touchLayout'){touchFrom=phase;return setPhase('layout')}
     if(phase==='online')return online.action(cmd);
     if(['board','shareBest','postWeekly','rewards'].includes(cmd))return online.open(cmd,phase,arena(),phase==='end'?game.run.week:soloWeek());
     if(['leaveRace','mode','versus','defaults'].includes(cmd))rival=null;
@@ -753,7 +769,7 @@
     const k=e.target.dataset.slider;
     if(k){prefs[k]=e.target.value/100;prefs.mute=false;save()}
   });
-  ui.addEventListener('change',e=>{if(e.target.type==='range'){SFX.play('confirm');renderUI()}});
+  ui.addEventListener('change',e=>{if(e.target.dataset.slider){SFX.play('confirm');renderUI()}});
   ui.addEventListener('click',e=>{
     const cmd=e.target.closest('button')?.dataset.do;
     if(cmd)action(cmd);
@@ -761,10 +777,12 @@
   function fit(){
     View.resize();
     Controls.resize();
+    layout.fit();
     painted=-1;
   }
   addEventListener('vaista:app',()=>{
     if(phase==='install'&&Platform.installed)setPhase(installFrom);
+    else if(phase==='layout')layout.fit();
     else if(phase==='title'||phase==='pause'||phase==='install')renderUI();
     const note=ui.querySelector('.offline');
     if(note)note.textContent=offlineStatus();

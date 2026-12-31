@@ -10,7 +10,7 @@ const files = [
   'assets/linna.webp', 'assets/maki.webp', 'assets/satama.webp',
   'engine.js', 'season.js', 'solo.js', 'replay.js', 'online.js', 'fighters.js', 'sound.js',
   'regalia.js', 'power-art.js', 'render.js', 'input.js', 'pad-art.js', 'gamepads.js',
-  'key-preview.js', 'keyboard.js', 'game.js',
+  'key-preview.js', 'keyboard.js', 'touch-layout.js', 'touch-editor.js', 'game.js',
   'assets/cone.svg', 'assets/icon-192.png', 'assets/icon-512.png',
   'assets/icon-maskable.png', 'assets/apple-touch-icon.png',
   'assets/pasila.png', 'assets/bridge.png', 'assets/rain.mp3', 'assets/vaista.mp3',
